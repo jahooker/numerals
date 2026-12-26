@@ -62,7 +62,7 @@ if TYPE_CHECKING:
         readings,
         year_readings,
     )
-    from .generation import generate
+    from .generation import generate, generate_ordinals
     from .realisation import (
         Lineariser,
         WordForm,
@@ -87,12 +87,13 @@ if TYPE_CHECKING:
         SequencePhrase,
         TensCompound,
         UnsignedNumeral,
+        is_ordinal_base,
     )
 
 # Keep a direct import of English syntax independent of arithmetic and parsing.
 _EXPORTS = {
     "..analysis": ("EnglishAnalysis",),
-    ".generation": ("generate",),
+    ".generation": ("generate", "generate_ordinals"),
     "..writers.english_readings": (
         "FewestLexemes", "FewestSyllables", "ReadingAnalysis", "alternatives",
         "as_hundreds", "decompositions", "fewest_lexemes", "fewest_syllables", "lexicalise",
@@ -108,7 +109,7 @@ _EXPORTS = {
     "..interpretation.english": ("LEXICON", "denote", "interpret",),
     ".syntax": (
         "HalfPhrase", "LexicalTree", "NegativePhrase", "Numeral", "NumeralPhrase", "OrdinalPhrase",
-        "PostposedHalfPhrase", "SequencePhrase", "TensCompound", "UnsignedNumeral",
+        "PostposedHalfPhrase", "SequencePhrase", "TensCompound", "UnsignedNumeral", "is_ordinal_base",
     ),
     "..writers.english": (
         "Writer", "analyse", "asyndeton", "minus", "negative", "nwise_from_back", "polysyndeton",

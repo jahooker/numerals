@@ -19,6 +19,7 @@ class Independence(unittest.TestCase):
 import sys
 from numerals import english, japanese, spanish
 assert english.realise(next(english.generate(21))) == "twenty-one"
+assert english.realise(next(english.generate_ordinals(21))) == "twenty-first"
 word = spanish.Lexeme("veintiuno")
 phrase = spanish.NumeralPhrase(word, spanish.MIL, word)
 assert next(spanish.generate(21_021)) == phrase

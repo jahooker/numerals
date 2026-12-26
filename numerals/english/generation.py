@@ -21,9 +21,11 @@ from .syntax import (
     NegativePhrase,
     Numeral,
     NumeralPhrase,
+    OrdinalPhrase,
     PostposedHalfPhrase,
     TensCompound,
     UnsignedNumeral,
+    is_ordinal_base,
 )
 
 Unit = tuple[int, str]
@@ -165,6 +167,13 @@ def _candidates(n: int, scale: type[Scale], marker: Lexeme, divide: Divide,
 def generate(n: int, *, scale: type[Scale] = ShortScale, context: str = "number") -> Iterator[Numeral]:
     """Yield the licensed English phrases for n in default-first order."""
     yield from _candidates(n, scale, NEGATIVE, divmod, largest_unit, context=context, variants=True)
+
+
+def generate_ordinals(n: int, *, scale: type[Scale] = ShortScale) -> Iterator[OrdinalPhrase]:
+    """Yield the licensed English ordinal phrases for n in default-first order."""
+    for base in generate(n, scale=scale):
+        if is_ordinal_base(base):
+            yield OrdinalPhrase(base)
 
 
 def first_phrase(n: int, *, scale: type[Scale], marker: Lexeme, divide: Divide,

@@ -124,7 +124,7 @@ class NegativePhrase:
 Numeral = UnsignedNumeral | NegativePhrase
 
 
-def _is_ordinal_base(phrase: Numeral) -> bool:
+def is_ordinal_base(phrase: Numeral) -> bool:
     """Exclude halves and counting groups even when nested in a larger numeral."""
     match phrase:
         case Lexeme():
@@ -132,10 +132,10 @@ def _is_ordinal_base(phrase: Numeral) -> bool:
         case TensCompound():
             return True
         case NegativePhrase(_, complement):
-            return _is_ordinal_base(complement)
+            return is_ordinal_base(complement)
         case NumeralPhrase(pre_head, head, post_head):
-            return (head not in COUNTING_HEADS and _is_ordinal_base(pre_head)
-                    and (post_head is None or _is_ordinal_base(post_head)))
+            return (head not in COUNTING_HEADS and is_ordinal_base(pre_head)
+                    and (post_head is None or is_ordinal_base(post_head)))
         case _:
             return False
 
@@ -147,7 +147,7 @@ class OrdinalPhrase:
     base: Numeral
 
     def __post_init__(self):
-        if not _is_ordinal_base(self.base):
+        if not is_ordinal_base(self.base):
             raise ValueError("expected an ordinary numeral as the ordinal base")
 
 

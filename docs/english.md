@@ -448,6 +448,18 @@ The base can include a sign.
 The grammar excludes halves, counting groups such as *a dozen*,
 digit sequences and other ordinal phrases.
 
+`generate_ordinals` keeps the order of `generate` and wraps each eligible
+base in an `OrdinalPhrase`. Of the three readings of 1500 above, only
+*one and a half thousand* is excluded.
+
+```pycon
+>>> [english.is_ordinal_base(p) for p in english.generate(1500)]
+[True, True, False]
+>>> [english.realise(p) for p in english.generate_ordinals(1500)]
+['one thousand five hundredth', 'fifteen hundredth']
+
+```
+
 ### Irregular ordinals
 
 The lexicon pairs *one*, *two* and *three* with *first*, *second* and *third*.

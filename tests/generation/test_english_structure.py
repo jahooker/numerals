@@ -21,6 +21,7 @@ from numerals.english import (
     Writer,
     denote,
     generate,
+    generate_ordinals,
     interpret,
     realise,
 )
@@ -75,6 +76,14 @@ for name in ('english.realisation', 'english.generation', 'writers.english', 'pa
 
 
 class Constituents(unittest.TestCase):
+    def test_ordinal_generation_preserves_order_and_excludes_halves(self):
+        for n in (1500, -1500):
+            with self.subTest(n=n):
+                ordinary, hundreds, mixed = generate(n)
+                self.assertFalse(english.is_ordinal_base(mixed))
+                self.assertEqual(list(generate_ordinals(n)),
+                                 [OrdinalPhrase(ordinary), OrdinalPhrase(hundreds)])
+
     def test_ordinal_preserves_the_arithmetic_structure_of_its_base(self):
         compound = TensCompound(TWENTY, TWO)
         signed = NegativePhrase(NEGATIVE, NumeralPhrase(ONE, HUNDRED, compound))
@@ -187,6 +196,7 @@ class Constituents(unittest.TestCase):
         self.assertEqual(denote(OrdinalPhrase(phrase)), 10**9)
         self.assertEqual(denote(OrdinalPhrase(phrase), scale=LongScale), 10**12)
         self.assertEqual(next(generate(10**12, scale=LongScale)), phrase)
+        self.assertEqual(next(generate_ordinals(10**12, scale=LongScale)), OrdinalPhrase(phrase))
         self.assertEqual(realise(phrase), "one billion")
 
     def test_custom_scale_assigns_a_unique_meaning_to_a_head(self):
