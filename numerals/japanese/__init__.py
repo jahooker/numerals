@@ -19,6 +19,7 @@ from .realisation import (
     generate,
     lexeme_count,
     linearise,
+    mora_count,
     orthography,
     realise,
     syllable_count,
@@ -50,7 +51,8 @@ _MODULES = {name: module for module, names in _EXPORTS.items() for name in names
 __all__ = [
     "CONTEXTS", "LIMIT", "UNITS", "Change", "Context",
     "CounterPhrase", "Lexeme", "LexicalTree", "NegativePhrase", "NumeralPhrase",
-    "lexeme_count", "syllable_count", "Selection", "Surface", "generate", "linearise", "orthography", "realise", *_MODULES,
+    "lexeme_count", "mora_count", "syllable_count", "Selection", "Surface", "generate",
+    "linearise", "orthography", "realise", *_MODULES,
 ]
 
 

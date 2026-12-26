@@ -1,6 +1,17 @@
 """Japanese integer readings, with an inspectable derivation. Python 3.10+.
 
+Realisation is the process of turning a grammatical structure into its
+observable form, whether spoken or written. This module models sound
+changes by rewriting kana. The resulting hiragana gives the spelling
+of a reading without attempting a phonetic or phonemic transcription.
+
+Consider 六百 (600). In isolation, the readings of 六 and 百 are written
+ろく and ひゃく in hiragana. In 六百, the spelling reflects the sound
+changes where the two meet.
+
 >>> from numerals.japanese.realisation import analyse
+>>> analyse(600).hiragana
+'ろっぴゃく'
 >>> analyse(3_608).hiragana
 'さんぜんろっぴゃくはち'
 >>> analyse(3_608).kanji
@@ -331,12 +342,20 @@ def lexeme_count(phrase: LexicalTree) -> int:
 
 
 def syllable_count(phrase: LexicalTree) -> int:
-    """Count syllables within each realised numeral or counter part."""
-    # Within this vocabulary, small glides, ん, っ and vowel extensions
-    # belong to the preceding syllable. Initial vowels start a new part,
-    # e.g. the お in じゅう + おく.
+    """Estimate syllables within each realised numeral or counter part."""
+    # Group non-initial い, う and お with the preceding syllable, including
+    # both long vowels (きゅう) and sequences such as つい in ついたち.
+    # A part boundary always starts a syllable, as in ひゃく + いち.
     return sum(1 + sum(kana not in "ゃゅょんっいうお" for kana in part[1:])
                for part in realise(phrase).parts)
+
+
+def mora_count(phrase: LexicalTree) -> int:
+    """Count morae in the realised hiragana of this grammar."""
+    # Count kana,
+    # apart from small ゃ, ゅ, ょ,
+    # which share a mora with the preceding kana.
+    return sum(kana not in "ゃゅょ" for kana in realise(phrase).hiragana)
 
 
 def __getattr__(name: str):
