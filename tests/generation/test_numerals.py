@@ -203,7 +203,7 @@ class EnglishLexicalisation(unittest.TestCase):
 
     def test_phrase_structure_and_sign(self):
         lex = english.Lexeme
-        expected = english.NegativePhrase(
+        expected = english.SignedPhrase(
             lex("negative"),
             english.NumeralPhrase(
                 pre_head=lex("one"),

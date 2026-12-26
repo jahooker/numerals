@@ -9,6 +9,7 @@ from .lexicon import (
     DOZEN,
     GROUP_HEADS,
     NEGATIVE,
+    NEGATIVE_MARKERS,
     ONE,
     SCORE,
     TEENS,
@@ -18,11 +19,11 @@ from .lexicon import (
 from .scales import EN, Scale, ShortScale, scale_heads
 from .syntax import (
     HalfPhrase,
-    NegativePhrase,
     Numeral,
     NumeralPhrase,
     OrdinalPhrase,
     PostposedHalfPhrase,
+    SignedPhrase,
     TensCompound,
     UnsignedNumeral,
     is_ordinal_base,
@@ -85,6 +86,8 @@ def _candidates(n: int, scale: type[Scale], marker: Lexeme, divide: Divide,
         check_integer(n)
     if context == "things" and n < 0:
         raise ValueError("expected a nonnegative count")
+    if n < 0 and marker not in NEGATIVE_MARKERS:
+        raise ValueError("a negative number requires a negative marker")
     if context not in ("number", "things"):
         raise ValueError(f"unknown English cardinal context {context!r}")
 
@@ -161,7 +164,7 @@ def _candidates(n: int, scale: type[Scale], marker: Lexeme, divide: Divide,
                 yield HalfPhrase(heads[unit], whole)
 
     for phrase in magnitudes(abs(n)):
-        yield NegativePhrase(marker, phrase) if n < 0 else phrase
+        yield SignedPhrase(marker, phrase) if n < 0 else phrase
 
 
 def generate(n: int, *, scale: type[Scale] = ShortScale, context: str = "number") -> Iterator[Numeral]:

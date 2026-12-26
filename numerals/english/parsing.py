@@ -13,10 +13,10 @@ from .lexicon import (
     DOZEN,
     HALF,
     HUNDRED,
-    NEGATIVE,
     ONE,
     PLURALS,
     SCORE,
+    SIGN_MARKERS,
     A,
     Lexeme,
 )
@@ -24,11 +24,11 @@ from .realisation import ordinal_form, render
 from .scales import SCALE
 from .syntax import (
     HalfPhrase,
-    NegativePhrase,
     Numeral,
     NumeralPhrase,
     OrdinalPhrase,
     PostposedHalfPhrase,
+    SignedPhrase,
     TensCompound,
     UnsignedNumeral,
 )
@@ -37,6 +37,7 @@ _CARDINALS = (*CARDINAL_WORDS, *SCALE.values())
 _FORMS = {word.lemma: word for word in (*_CARDINALS, A, *COUNTING_HEADS, HALF)}
 _FORMS.update({form: head for head, form in PLURALS.items()})
 _ORDINALS = {ordinal_form(word): word.lemma for word in _CARDINALS}
+_SIGNS = {word.lemma: word for word in SIGN_MARKERS}
 _HEADS = {word: unit for unit, word in SCALE.items()}
 _FUSED_SCORE = re.compile(r"(?<=\w)score\b")
 
@@ -105,10 +106,10 @@ def candidates(text: str, *, ordinal: Optional[bool] = None,
         raise ValueError(f"unknown English cardinal context {context!r}")
     if context == "things" and ordinal:
         raise ValueError("counting things requires a cardinal count")
-    prefix = NEGATIVE.lemma + " "
-    negative = text.startswith(prefix)
+    first, _, rest = text.partition(" ")
+    marker = _SIGNS.get(first)
     # Recover the word boundary before parsing. Rendering checks the original spelling.
-    spaced, joins = _FUSED_SCORE.subn(" score", text.removeprefix(prefix))
+    spaced, joins = _FUSED_SCORE.subn(" score", rest if marker is not None else text)
     if fuse_score is None:
         fuse_score = bool(joins)
     elif not isinstance(fuse_score, bool):
@@ -128,16 +129,16 @@ def candidates(text: str, *, ordinal: Optional[bool] = None,
     grouped = any(word in COUNTING_HEADS for word in tokens)
     if context is None:
         context = "things" if grouped else "number"
-    if (grouped and context != "things") or (negative and context == "things"):
+    if grouped and context != "things":
         return
-    if is_ordinal and context == "things":
+    if context == "things" and (marker is not None or is_ordinal):
         return
     for order in orders:
         if order and is_ordinal:
             continue
         try:
             magnitude = _magnitude(tokens, order)
-            base = NegativePhrase(NEGATIVE, magnitude) if negative else magnitude
+            base = SignedPhrase(marker, magnitude) if marker is not None else magnitude
             phrase = OrdinalPhrase(base) if is_ordinal else base
             lemmas, surface, changes = render(phrase, inverted=order, fuse_score=fuse_score)
         except ValueError:

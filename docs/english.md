@@ -404,6 +404,29 @@ For the complete reading, use `spell(121, "en", ordinal=True)`. The
 `.lexemes` attribute of an analysis still gives the ordered lemmas as
 strings. Use `.lexical_tree` to inspect their roles before ordering.
 
+### Signed phrases
+
+*One*, *positive one* and *plus one* all denote 1. A `SignedPhrase`
+records an explicit sign word so that we can recover the speaker's wording.
+The sign applies to the whole unsigned numeral.
+
+```pycon
+>>> from numerals.english import MINUS, NEGATIVE, ONE, PLUS, POSITIVE, SignedPhrase
+>>> signs = (POSITIVE, PLUS, NEGATIVE, MINUS)
+>>> phrases = [SignedPhrase(marker, ONE) for marker in signs]
+>>> [english.realise(p) for p in phrases]
+['positive one', 'plus one', 'negative one', 'minus one']
+>>> [english.denote(p) for p in phrases]
+[1, 1, -1, -1]
+>>> english.interpret(phrases[0]) == english.interpret(ONE)
+True
+
+```
+
+By default, `english.generate` leaves positive numbers unsigned and uses
+*negative* for negative numbers. The grammar requires a nonzero complement
+and allows only one sign.
+
 ### Ordinal phrases
 
 In *twenty-second*, ordinality applies to the whole numeral *twenty-two*.
@@ -562,9 +585,8 @@ override `default_choice_function(scale, i)` to select the default unit
 at each step.
 
 When you pass a phrase directly to `Writer.realise()`, the built-in
-formatting strategies preserve its chosen sign word. The lexemes
-`english.NEGATIVE` and `english.MINUS` give *negative* and *minus*
-respectively.
+formatting strategies preserve its chosen sign word. A custom
+`negative_strategy` applies only to *negative* and *minus*.
 
 The [length preferences](generation.md#count-lexemes-and-syllables) use the writer's own vocabulary and word order
 before any custom punctuation or formatting. Pass a custom reading function

@@ -71,8 +71,13 @@ def _cardinal(lemma: str, *, syllables: int, value: int) -> Lexeme:
 
 
 # Citation forms, with full syllables in seven, eleven, etc.
+POSITIVE = _word("positive", syllables=3)
 NEGATIVE = _word("negative", syllables=3)
+PLUS = _word("plus", syllables=1)
 MINUS = _word("minus", syllables=2)
+NEGATIVE_MARKERS = (NEGATIVE, MINUS)
+SIGN_MARKERS = (POSITIVE, PLUS, *NEGATIVE_MARKERS)
+
 AND = _word("and", syllables=1)
 A = _word("a", syllables=1)
 HALF = _word("half", syllables=1)

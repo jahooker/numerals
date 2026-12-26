@@ -217,6 +217,19 @@ assert 'numerals.japanese.parsing' not in sys.modules
         self.assertEqual(parse("negative fifteen hundred and fifth", "en"),
                          Neg(Add(a, Atom(5))))
 
+    def test_english_signs_apply_to_the_whole_numeral(self):
+        base, = recognise("twenty-two", "en")
+        for marker in (english.POSITIVE, english.PLUS, english.NEGATIVE, english.MINUS):
+            with self.subTest(marker=marker):
+                signed = english.SignedPhrase(marker, base)
+                tree = compose(22, EN)
+                if marker in (english.NEGATIVE, english.MINUS):
+                    tree = Neg(tree)
+                for phrase in (signed, english.OrdinalPhrase(signed)):
+                    text = english.realise(phrase)
+                    self.assertEqual(recognise(text, "en"), (phrase,))
+                    self.assertEqual(parse(text, "en"), tree)
+
     def test_english_word_order_and_scope(self):
         self.assertEqual(parse("one hundred and one and twenty", "en"),
                          compose(121, EN))
@@ -440,6 +453,7 @@ class Rejection(unittest.TestCase):
                     "one and a half thousandth", "one dozen and first",
                     "fifteen hundred thousand", "one two", "twenty--one",
                     "zero hundred", "negative zero", "negative negative one",
+                    "positive zero", "plus minus one", "plus", "positive a dozen",
                     "one million one million", "seven cats", "one " * 5000]),
             ("es", ["ciento", "cien uno", "un mil", "uno millón", "dos millón",
                     "un millones", "veintiuno mil", "treinta uno", "veintiun mil",

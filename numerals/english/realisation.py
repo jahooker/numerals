@@ -20,11 +20,11 @@ from .lexicon import (
 from .syntax import (
     HalfPhrase,
     LexicalTree,
-    NegativePhrase,
     NumeralPhrase,
     OrdinalPhrase,
     PostposedHalfPhrase,
     SequencePhrase,
+    SignedPhrase,
     TensCompound,
     UnsignedNumeral,
 )
@@ -38,7 +38,7 @@ class Lineariser(Generic[T]):
 
     word: Callable[[Lexeme], tuple[T, ...]]
     compound: Callable[[Lexeme, Optional[Lexeme]], tuple[T, ...]]
-    negative: Callable[[Lexeme, tuple[T, ...]], tuple[T, ...]]
+    signed: Callable[[Lexeme, tuple[T, ...]], tuple[T, ...]]
     headed: Callable[[tuple[T, ...], Lexeme, Optional[UnsignedNumeral]], tuple[T, ...]]
     group: Callable[[tuple[T, ...], tuple[T, ...]], tuple[T, ...]] = lambda whole, ending: whole + ending
 
@@ -50,8 +50,8 @@ class Lineariser(Generic[T]):
                 return self.compound(tree, None)
             case Lexeme():
                 return self.word(tree)
-            case NegativePhrase(marker, complement):
-                return self.negative(marker, self(complement))
+            case SignedPhrase(marker, complement):
+                return self.signed(marker, self(complement))
             case SequencePhrase(parts):
                 return tuple(item for part in parts for item in self(part))
             case TensCompound(tens, units):
@@ -92,7 +92,7 @@ def linearise(tree: LexicalTree, *, inverted: bool = False,
     order = Lineariser[Lexeme](
         word=lambda word: (word,),
         compound=compound,
-        negative=lambda marker, complement: (marker, *complement),
+        signed=lambda marker, complement: (marker, *complement),
         headed=_headed,
     )
     return order(tree, omit_initial_one=omit_initial_one)

@@ -32,13 +32,13 @@ UnsignedNumeral[T] =
 
 Tree[T] =
     UnsignedNumeral[T]
-  | NegativePhrase(marker: T, complement: UnsignedNumeral[T])
+  | SignedPhrase(marker: T, complement: UnsignedNumeral[T])
 
 LexicalTree   = Tree[Lexeme]
 InflectedTree = Tree[WordForm]
 ```
 
-The unsigned complement keeps a negative marker from appearing inside
+The unsigned complement keeps a sign marker from appearing inside
 another numeral. Each language could still constrain its own trees. Bare
 Spanish *mil* and Japanese 千 can occur without a pre-head dependent. Japanese also
 has a `CounterPhrase`, as in 二十一歳, whereas 二十歳 is a single lexeme.

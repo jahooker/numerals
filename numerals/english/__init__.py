@@ -7,7 +7,8 @@ from .lexicon import ( # isort: skip
     DIGITS, DIGIT_NAMES,
     AND, A, HALF,
     IRREGULAR_ORDINALS,
-    MINUS, NEGATIVE,
+    PLUS, MINUS,
+    POSITIVE, NEGATIVE,
     ONE, TWO, THREE,
     FIRST, SECOND, THIRD,
     TEENS, TENS,
@@ -67,12 +68,12 @@ if TYPE_CHECKING:
     from .syntax import (
         HalfPhrase,
         LexicalTree,
-        NegativePhrase,
         Numeral,
         NumeralPhrase,
         OrdinalPhrase,
         PostposedHalfPhrase,
         SequencePhrase,
+        SignedPhrase,
         TensCompound,
         UnsignedNumeral,
         is_ordinal_base,
@@ -96,8 +97,8 @@ _EXPORTS = {
     ".scales": ("EN", "SCALE", "LongScale", "Scale", "ShortScale",),
     "..interpretation.english": ("LEXICON", "denote", "interpret",),
     ".syntax": (
-        "HalfPhrase", "LexicalTree", "NegativePhrase", "Numeral", "NumeralPhrase", "OrdinalPhrase",
-        "PostposedHalfPhrase", "SequencePhrase", "TensCompound", "UnsignedNumeral", "is_ordinal_base",
+        "HalfPhrase", "LexicalTree", "Numeral", "NumeralPhrase", "OrdinalPhrase", "PostposedHalfPhrase",
+        "SequencePhrase", "SignedPhrase", "TensCompound", "UnsignedNumeral", "is_ordinal_base",
     ),
     "..writers.english": (
         "Writer", "analyse", "asyndeton", "minus", "negative", "nwise_from_back", "polysyndeton",
@@ -107,7 +108,7 @@ _EXPORTS = {
 _MODULES = {name: module for module, names in _EXPORTS.items() for name in names}
 __all__ = [
     "A", "AND", "DIGIT_NAMES", "DIGITS", "DOZEN", "FIRST", "GROSS", "HALF", "IRREGULAR_ORDINALS",
-    "Lexeme", "MINUS", "MYRIAD", "NEGATIVE", "ONE", "SCORE", "SECOND", "TEENS", "TENS",
+    "Lexeme", "MINUS", "MYRIAD", "NEGATIVE", "ONE", "PLUS", "POSITIVE", "SCORE", "SECOND", "TEENS", "TENS",
     "THIRD", "THREE", "TWO", *_MODULES,
 ]
 

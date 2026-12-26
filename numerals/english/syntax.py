@@ -10,12 +10,11 @@ from .lexicon import (
     COUNTING_HEADS,
     DIGIT_WORDS,
     DOZEN,
-    MINUS,
-    NEGATIVE,
     NON_HEADS,
     ONE,
     SCORE,
     SCORE_REMAINDERS,
+    SIGN_MARKERS,
     TENS_WORDS,
     ZERO,
     A,
@@ -111,17 +110,19 @@ def _require_positive(part: UnsignedNumeral) -> None:
 
 
 @dataclass(frozen=True)
-class NegativePhrase:
+class SignedPhrase:
+    """An explicit sign applies to the whole nonzero unsigned numeral."""
+
     marker: Lexeme
     complement: UnsignedNumeral
 
     def __post_init__(self):
-        if self.marker not in (NEGATIVE, MINUS):
-            raise ValueError("expected a negative marker")
+        if self.marker not in SIGN_MARKERS:
+            raise ValueError("expected a sign marker")
         _require_positive(self.complement)
 
 
-Numeral = UnsignedNumeral | NegativePhrase
+Numeral = UnsignedNumeral | SignedPhrase
 
 
 def is_ordinal_base(phrase: Numeral) -> bool:
@@ -131,7 +132,7 @@ def is_ordinal_base(phrase: Numeral) -> bool:
             return phrase in CARDINAL_WORDS
         case TensCompound():
             return True
-        case NegativePhrase(_, complement):
+        case SignedPhrase(_, complement):
             return is_ordinal_base(complement)
         case NumeralPhrase(pre_head, head, post_head):
             return (head not in COUNTING_HEADS and is_ordinal_base(pre_head)

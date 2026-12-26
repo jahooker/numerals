@@ -36,7 +36,8 @@ belongs to the arithmetic notation. In the phrase it is a single lexeme.
 
 ```
 
-In *negative fifteen hundredth*, the ordinal ending appears on *hundred*.
+English recognition preserves an explicit *positive*, *plus*, *negative*
+or *minus*. In *negative fifteen hundredth*, the ordinal ending appears on *hundred*.
 The `OrdinalPhrase` includes the sign in its base. `recognise` preserves
 that structure, while `parse` gives the same arithmetic expression for
 the ordinal and its base.

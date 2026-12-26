@@ -10,13 +10,15 @@ from numerals import Atom, Mul, english, evaluate, prefer_hundreds, prefer_large
 from numerals.english import (
     MINUS,
     NEGATIVE,
+    PLUS,
+    POSITIVE,
     Lexeme,
     LongScale,
-    NegativePhrase,
     Numeral,
     NumeralPhrase,
     OrdinalPhrase,
     SequencePhrase,
+    SignedPhrase,
     TensCompound,
     Writer,
     denote,
@@ -86,7 +88,7 @@ class Constituents(unittest.TestCase):
 
     def test_ordinal_preserves_the_arithmetic_structure_of_its_base(self):
         compound = TensCompound(TWENTY, TWO)
-        signed = NegativePhrase(NEGATIVE, NumeralPhrase(ONE, HUNDRED, compound))
+        signed = SignedPhrase(NEGATIVE, NumeralPhrase(ONE, HUNDRED, compound))
         for base, value in [(ZERO, 0), (TWO, 2), (compound, 22), (signed, -122)]:
             with self.subTest(base=base):
                 ordinal = OrdinalPhrase(base=base)
@@ -101,7 +103,7 @@ class Constituents(unittest.TestCase):
         dozen = NumeralPhrase.dozens(ONE)
         half = english.HalfPhrase(THOUSAND)
         for base in (english.SECOND, NIL, OrdinalPhrase(ONE), SequencePhrase((ONE, TWO)),
-                     dozen, english.PostposedHalfPhrase(dozen), half, NegativePhrase(MINUS, half),
+                     dozen, english.PostposedHalfPhrase(dozen), half, SignedPhrase(MINUS, half),
                      NumeralPhrase(dozen, THOUSAND), NumeralPhrase(ONE, THOUSAND, half)):
             with self.subTest(base=base), self.assertRaises(ValueError):
                 OrdinalPhrase(base)
@@ -259,18 +261,32 @@ class Constituents(unittest.TestCase):
             self.assertEqual(denote(phrase, scale=Restricted), 1500)
         self.assertEqual(Writer(scale=Restricted).yearlike(1500), "fifteen hundred")
 
-    def test_formatting_retains_an_explicit_sign_word(self):
-        self.assertEqual(realise(NegativePhrase(NEGATIVE, ELEVEN)), "negative eleven")
-        self.assertNotEqual(NEGATIVE, MINUS)
-        phrase = NegativePhrase(MINUS, ELEVEN)
-        for writer in (Writer(), Writer(two_part_strategy=Writer.tens_first)):
-            self.assertEqual(writer.realise(phrase), "minus eleven")
-            self.assertEqual(writer.spell(-11), "negative eleven")
-        self.assertEqual(denote(phrase), -11)
+    def test_explicit_signs_preserve_the_word_and_determine_the_value(self):
+        self.assertEqual(next(generate(1)), ONE)
+        self.assertEqual(next(generate(-1)), SignedPhrase(NEGATIVE, ONE))
+        for marker, text, value, syllables in [
+            (POSITIVE, "positive one", 1, 4), (PLUS, "plus one", 1, 2),
+            (NEGATIVE, "negative one", -1, 4), (MINUS, "minus one", -1, 3),
+        ]:
+            with self.subTest(marker=marker):
+                phrase = SignedPhrase(marker, ONE)
+                self.assertEqual(english.linearise(phrase), (marker, ONE))
+                self.assertEqual(realise(phrase), text)
+                self.assertEqual(english.syllable_count(phrase), syllables)
+                self.assertEqual(denote(phrase), value)
+                for writer in (Writer(), Writer(two_part_strategy=Writer.tens_first)):
+                    self.assertEqual(writer.realise(phrase), text)
+
+    def test_custom_negative_formatting_leaves_positive_signs_alone(self):
+        for join in (None, english.asyndeton):
+            writer = Writer(join_strategy=join, negative_strategy=lambda text: f"({text})")
+            self.assertEqual(writer.realise(SignedPhrase(MINUS, TWO)), "(two)")
+            self.assertEqual(writer.realise(SignedPhrase(POSITIVE, TWO)), "positive two")
+            self.assertEqual(writer.realise(OrdinalPhrase(SignedPhrase(PLUS, TWO))), "plus second")
 
     def test_word_order_and_inflection_preserve_structure(self):
         compound = TensCompound(Lexeme("twenty"), ONE)
-        phrase = NegativePhrase(NEGATIVE, NumeralPhrase(ONE, HUNDRED, compound))
+        phrase = SignedPhrase(NEGATIVE, NumeralPhrase(ONE, HUNDRED, compound))
         self.assertEqual(realise(phrase), "negative one hundred and twenty-one")
         self.assertEqual(realise(phrase, inverted=True), "negative one hundred and one and twenty")
         ordinal = OrdinalPhrase(phrase)
@@ -299,7 +315,13 @@ class Constituents(unittest.TestCase):
         with self.assertRaises(ValueError):
             NumeralPhrase(ONE, FIVE)
         with self.assertRaises(ValueError):
-            NegativePhrase(NEGATIVE, ZERO)
+            SignedPhrase(NEGATIVE, ZERO)
+        with self.assertRaises(ValueError):
+            SignedPhrase(PLUS, ZERO)
+        with self.assertRaises(ValueError):
+            SignedPhrase(ONE, TWO)
+        with self.assertRaises(ValueError):
+            SignedPhrase(PLUS, SignedPhrase(MINUS, ONE))
         phrase = NumeralPhrase(ONE, Lexeme("grand"))
         self.assertEqual(realise(phrase), "one grand")
         with self.assertRaisesRegex(ValueError, "unknown scale head"):

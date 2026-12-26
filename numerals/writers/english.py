@@ -10,16 +10,25 @@ import numerals.english.realisation as realisation
 
 from .._validation import check_integer
 from ..analysis import EnglishAnalysis, prepare
-from ..english.lexicon import DIGIT_NAMES, DIGITS, MINUS, NEGATIVE, TEENS, TENS, Lexeme
+from ..english.lexicon import (
+    DIGIT_NAMES,
+    DIGITS,
+    MINUS,
+    NEGATIVE,
+    NEGATIVE_MARKERS,
+    TEENS,
+    TENS,
+    Lexeme,
+)
 from ..english.scales import Scale, ShortScale, check_scale
 from ..english.syntax import (
     HalfPhrase,
     LexicalTree,
-    NegativePhrase,
     Numeral,
     OrdinalPhrase,
     PostposedHalfPhrase,
     SequencePhrase,
+    SignedPhrase,
     UnsignedNumeral,
 )
 from ..expressions import Expr
@@ -213,7 +222,7 @@ class Writer:
         if self._grouped:
             parts = tuple(self._parts(phrase, omit_initial_one=omit_initial_one))
             formatted = ' '.join(self.join_strategy(parts))
-        elif isinstance(base, NegativePhrase) and self.negative_strategy not in (negative, minus):
+        elif isinstance(base, SignedPhrase) and self._uses_custom_negative(base.marker):
             formatted = self.negative_strategy(text.removeprefix(base.marker.lemma + " "))
         else:
             formatted = text
@@ -276,6 +285,9 @@ class Writer:
     def _marker(self) -> Lexeme:
         return MINUS if self.negative_strategy is minus else NEGATIVE
 
+    def _uses_custom_negative(self, marker: Lexeme) -> bool:
+        return marker in NEGATIVE_MARKERS and self.negative_strategy not in (negative, minus)
+
     def _choices(self, value: int, phrases: Phrases, *, context: str = "number") -> Iterable[Expr]:
         """Keep the actual constituent tree for each arithmetic projection."""
         for phrase, tree in readings.analyses(
@@ -294,7 +306,7 @@ class Writer:
         def choices(n: int):
             for tree in self._choices(n, phrases, context=context):
                 phrase = phrases[tree]
-                if isinstance(phrase, NegativePhrase):
+                if isinstance(phrase, SignedPhrase):
                     phrase = phrase.complement
                 if allow_halves or not isinstance(phrase, (HalfPhrase, PostposedHalfPhrase)):
                     yield tree
@@ -351,26 +363,26 @@ class Writer:
 
         def signed(marker: Lexeme, complement: tuple[str, ...]) -> tuple[str, ...]:
             words = ' '.join(self.join_strategy(complement))
-            if self.negative_strategy in (negative, minus):
-                return (f"{marker.lemma} {words}",)
-            return (self.negative_strategy(words),)
+            if self._uses_custom_negative(marker):
+                return (self.negative_strategy(words),)
+            return (f"{marker.lemma} {words}",)
 
         order = realisation.Lineariser[str](
             word=lambda word: (word.lemma,),
             compound=compound,
-            negative=signed,
+            signed=signed,
             headed=headed,
             group=group,
         )
         if isinstance(tree, OrdinalPhrase):
             # Inflect the final group before a sign strategy can wrap it in punctuation.
             base = tree.base
-            if isinstance(base, NegativePhrase):
+            if isinstance(base, SignedPhrase):
                 parts = order(base.complement)
             else:
                 parts = order(base, omit_initial_one=omit_initial_one)
             parts = (*parts[:-1], realisation.ordinal_form(parts[-1], zero="zeroeth"))
-            yield from signed(base.marker, parts) if isinstance(base, NegativePhrase) else parts
+            yield from signed(base.marker, parts) if isinstance(base, SignedPhrase) else parts
         else:
             yield from order(tree, omit_initial_one=omit_initial_one)
 
