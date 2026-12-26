@@ -1,7 +1,7 @@
 import unittest
 from functools import partial
 
-from numerals import EN, analyse, as_hundreds, compose, english, spell
+from numerals import EN, analyse, as_hundreds, compose, english, recognise, spell
 from numerals.english import (
     LongScale,
     Scale,
@@ -48,6 +48,21 @@ class SharedEnglishGrammar(unittest.TestCase):
         self.assertEqual(inverted.lexicalise(121), self.writer.lexicalise(121))
         self.assertEqual(inverted.cardinal(121), "one hundred, one and twenty")
         self.assertEqual(inverted.ordinal(121), "one hundred, one and twentieth")
+
+    def test_ordinal_endings_survive_custom_joining(self):
+        writer = Writer(two_part_strategy=partial(Writer.tens_first, linker="::"),
+                        join_strategy=asyndeton)
+        for digit, ending in [(1, "first"), (2, "second"), (3, "third"), (4, "fourth"),
+                              (5, "fifth"), (8, "eighth"), (9, "ninth")]:
+            with self.subTest(digit=digit):
+                self.assertEqual(english.ordinal_form(english.DIGITS[digit].lemma), ending)
+                self.assertEqual(writer.ordinal(120 + digit), f"one hundred twenty::{ending}")
+
+    def test_ordinal_recognition_uses_the_standard_spelling(self):
+        for n, text in [(0, "zeroth"), (12, "twelfth"), (20, "twentieth"), (21, "twenty-first")]:
+            self.assertEqual(recognise(text, "en", ordinal=True), (self.writer.lexicalise(n),))
+        for text in ("zeroeth", "twelveth", "twenty-oneth"):
+            self.assertEqual(recognise(text, "en", ordinal=True), ())
 
     def test_scale_is_local_to_the_writer(self):
         long = Writer(scale=LongScale, two_part_strategy=Writer.tens_first)
