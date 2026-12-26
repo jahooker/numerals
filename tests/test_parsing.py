@@ -386,6 +386,21 @@ class RoundTrips(unittest.TestCase):
             for n in range(1000):
                 self.check(compose(n, units), lang)
 
+    def test_english_ordinal_generation_and_recognition_are_inverse(self):
+        for n in (0, 1, 2, 3, 5, 8, 9, 12, 20, -21, 22, 100, 500, 1500, -1500, 21_021, 10**12):
+            phrases = list(english.generate_ordinals(n))
+            self.assertTrue(phrases, n)
+            for phrase in phrases:
+                with self.subTest(n=n, phrase=phrase):
+                    self.assertIsInstance(phrase, english.OrdinalPhrase)
+                    text = english.realise(phrase)
+                    self.assertEqual(recognise(text, "en"), (phrase,))
+                    self.assertEqual(recognise(text, "en", ordinal=False), ())
+                    self.assertEqual(english.denote(phrase), n)
+                    result, = parse_all(text, "en")
+                    self.assertEqual(result.lexical_tree, phrase)
+                    self.assertEqual(result, analyse(result.tree, "en", ordinal=True))
+
     def test_scales_and_limits(self):
         rng = random.Random(2026)
         for lang, units, limit, options in [
