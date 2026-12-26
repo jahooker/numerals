@@ -26,6 +26,23 @@ class Occurrence:
     plural: bool = False
 
 
+def pre_head_gender(head: Lexeme, gender: str) -> str:
+    """Pass feminine agreement through mil. Scale nouns such as millón are masculine."""
+    if head == MIL and gender == "feminine":
+        return "feminine"
+    return "masculine"
+
+
+def takes_plural(phrase: NumeralPhrase) -> bool:
+    """Use the whole pre-head dependent to select the number of the head."""
+    head = phrase.head
+    return (
+        phrase.pre_head is not None
+        and phrase.pre_head != ONE
+        and (head.plural_form is not None or head in PLURALS)
+    )
+
+
 def linearise(tree: LexicalTree, *, gender: str = "standalone") -> tuple[Occurrence, ...]:
     """Supply y and determine agreement locally for each pre-head dependent."""
     match tree:
@@ -42,11 +59,8 @@ def linearise(tree: LexicalTree, *, gender: str = "standalone") -> tuple[Occurre
             if pre_head is None:
                 phrase = (Occurrence(head, gender, continuing=post_head is not None),)
             else:
-                # Feminine agreement passes through mil, but millón is masculine.
-                agreement = "feminine" if head == MIL and gender == "feminine" else "masculine"
-                prefix = linearise(pre_head, gender=agreement)
-                plural = pre_head != ONE and (head.plural_form is not None or head in PLURALS)
-                phrase = (*prefix, Occurrence(head, plural=plural))
+                prefix = linearise(pre_head, gender=pre_head_gender(head, gender))
+                phrase = (*prefix, Occurrence(head, plural=takes_plural(tree)))
             if post_head is None:
                 return phrase
             return (*phrase, *linearise(post_head, gender=gender))

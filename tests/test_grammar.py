@@ -114,6 +114,23 @@ with patch("numerals.expressions.evaluate", side_effect=AssertionError):
 
 
 class SpanishStructure(unittest.TestCase):
+    def test_pre_head_gender_depends_on_the_local_head(self):
+        self.assertEqual(spanish.pre_head_gender(spanish.MIL, "standalone"), "masculine")
+        self.assertEqual(spanish.pre_head_gender(spanish.MIL, "feminine"), "feminine")
+        self.assertEqual(spanish.pre_head_gender(spanish.SCALE[10**6], "feminine"), "masculine")
+
+        phrase = next(spanish.generate(200_000_200_000))
+        self.assertEqual(phrase.pre_head, phrase.post_head)
+        self.assertEqual(spanish.realise(phrase, gender="feminine"),
+                         "doscientos mil millones doscientas mil")
+
+    def test_scale_number_depends_on_the_whole_pre_head(self):
+        for n, plural in [(1000, False), (2000, False), (10**6, False), (101_000_000, True)]:
+            with self.subTest(n=n):
+                phrase = next(spanish.generate(n))
+                self.assertEqual(spanish.takes_plural(phrase), plural)
+        self.assertEqual(spanish.spell(101_000_000), "ciento un millones")
+
     def test_lexical_twenty_one_and_compound_thirty_one(self):
         self.assertEqual(next(spanish.generate(21)), spanish.Lexeme("veintiuno"))
         self.assertEqual(next(spanish.generate(31)), spanish.TensCompound(spanish.Lexeme("treinta"), spanish.ONE))

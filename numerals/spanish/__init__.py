@@ -48,15 +48,17 @@ if TYPE_CHECKING:
         lexeme_count,
         linearise,
         orthography,
+        pre_head_gender,
         realise,
         syllable_count,
+        takes_plural,
     )
 
 _EXPORTS = {
     "..analysis": ("SpanishAnalysis",),
     ".generation": ("generate",),
     ".realisation": ("Occurrence", "WordForm", "inflect", "inflect_one", "lexeme_count", "linearise",
-                    "orthography", "realise", "syllable_count"),
+                    "orthography", "pre_head_gender", "realise", "syllable_count", "takes_plural"),
     "..interpretation.spanish": ("LEXICON", "denote", "interpret"),
     "..writers.spanish": (
         "decompositions", "fewest_lexemes", "fewest_syllables", "lexicalise", "Writer", "analyse", "spell",
