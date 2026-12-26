@@ -117,6 +117,16 @@ SEVENTY = _cardinal("seventy", syllables=3, value=70)
 EIGHTY = _cardinal("eighty", syllables=2, value=80)
 NINETY = _cardinal("ninety", syllables=2, value=90)
 
+FIRST = _word("first", syllables=1)
+SECOND = _word("second", syllables=2)
+THIRD = _word("third", syllables=1)
+
+IRREGULAR_ORDINALS = {
+    ONE: FIRST,
+    TWO: SECOND,
+    THREE: THIRD,
+}
+
 DIGIT_WORDS = tuple(_CARDINALS[n] for n in range(10))
 TEEN_WORDS = tuple(_CARDINALS[n] for n in range(10, 20))
 TENS_WORDS = tuple(_CARDINALS[n] for n in range(20, 100, 10))

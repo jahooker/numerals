@@ -49,6 +49,31 @@ class SharedEnglishGrammar(unittest.TestCase):
         self.assertEqual(inverted.cardinal(121), "one hundred, one and twenty")
         self.assertEqual(inverted.ordinal(121), "one hundred, one and twentieth")
 
+    def test_irregular_ordinals_have_their_own_lexical_entries(self):
+        for cardinal, ordinal, count in [(english.ONE, english.FIRST, 1),
+                                         (english.TWO, english.SECOND, 2),
+                                         (english.THREE, english.THIRD, 1)]:
+            with self.subTest(cardinal=cardinal):
+                self.assertIs(english.IRREGULAR_ORDINALS[cardinal], ordinal)
+                self.assertEqual(english.syllable_count(ordinal), count)
+                self.assertEqual(english.ordinal_form(english.Lexeme(cardinal.lemma)), ordinal.lemma)
+                self.assertEqual(recognise(ordinal.lemma, "en", ordinal=True), (cardinal,))
+                self.assertFalse(recognise(ordinal.lemma, "en", ordinal=False))
+                with self.assertRaises(ValueError):
+                    english.denote(ordinal)
+                with self.assertRaises(ValueError):
+                    english.ordinal_form(ordinal)
+                with self.assertRaises(ValueError):
+                    english.ordinal_form(ordinal.lemma)
+
+    def test_irregular_ordinals_respect_lexeme_boundaries(self):
+        self.assertEqual(english.ordinal_form(english.Lexeme("stone")), "stoneth")
+        self.assertEqual(english.ordinal_form("twentytwo"), "twentysecond")
+        phrase = self.writer.lexicalise(22)
+        forms = english.inflect(english.linearise(phrase), ordinal=True)
+        self.assertEqual(forms[-1], english.WordForm(english.TWO, "second"))
+        self.assertEqual(english.orthography(forms), "twenty-second")
+
     def test_ordinal_endings_survive_custom_joining(self):
         writer = Writer(two_part_strategy=partial(Writer.tens_first, linker="::"),
                         join_strategy=asyndeton)

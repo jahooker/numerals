@@ -9,6 +9,7 @@ from .lexicon import (
     COUNTING_HEADS,
     DIGIT_WORDS,
     HALF,
+    IRREGULAR_ORDINALS,
     ONE,
     PLURALS,
     SCORE,
@@ -108,21 +109,29 @@ def syllable_count(phrase: LexicalTree, *, inverted: bool = False,
     return sum(syllables(word, overrides) for word in words)
 
 
-# Match irregular words before shorter spelling rules: "one" ends in "ne", "two" in "o".
 _ORDINAL_ENDINGS = (
-    ("one", "first"),
-    ("two", "second"),
-    ("three", "third"),
     ("ve", "fth"),    # five, twelve
-    ("ne", "nth"),    # nine
+    ("nine", "ninth"),
     ("ght", "ghth"),  # eight, nought
     ("y", "ieth"),    # twenty
     ("o", "oeth"),    # a group ending in zero
 )
 
 
-def ordinal_form(lemma: str, *, zero: str = "zeroth") -> str:
-    """Inflect a single lemma or the end of a writer group, preserving its joins."""
+def ordinal_form(lemma: Lexeme | str, *, zero: str = "zeroth") -> str:
+    """Inflect a single lexeme or the end of a formatted writer group."""
+    if isinstance(lemma, Lexeme):
+        if lemma in IRREGULAR_ORDINALS:
+            return IRREGULAR_ORDINALS[lemma].lemma
+        lemma = lemma.lemma
+    else:
+        # A writer may already have joined the words, even without a separator.
+        for cardinal, ordinal in IRREGULAR_ORDINALS.items():
+            if lemma.endswith(cardinal.lemma):
+                return lemma.removesuffix(cardinal.lemma) + ordinal.lemma
+
+    if any(lemma == word.lemma for word in IRREGULAR_ORDINALS.values()):
+        raise ValueError("expected a cardinal, got an ordinal")
     if lemma == "zero":
         return zero
     for ending, replacement in _ORDINAL_ENDINGS:
@@ -151,7 +160,7 @@ def inflect(lexemes: tuple[Lexeme, ...], *, ordinal: bool = False) -> tuple[Word
         last = lexemes[-1]
         if any(head in lexemes for head in COUNTING_HEADS) or last in STANDALONE_WORDS or HALF in lexemes:
             raise ValueError("ordinal requires an ordinary English numeral")
-        forms[-1] = WordForm(last, ordinal_form(last.lemma))
+        forms[-1] = WordForm(last, ordinal_form(last))
     elif lexemes and lexemes[-1] in PLURALS:
         last = lexemes[-1]
         pre_head = tuple(word.lemma for word in lexemes[:-1])

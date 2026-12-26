@@ -35,7 +35,7 @@ from .syntax import (
 _CARDINALS = (*CARDINAL_WORDS, *SCALE.values())
 _FORMS = {word.lemma: word for word in (*_CARDINALS, A, *COUNTING_HEADS, HALF)}
 _FORMS.update({form: head for head, form in PLURALS.items()})
-_ORDINALS = {ordinal_form(word.lemma): word.lemma for word in _CARDINALS}
+_ORDINALS = {ordinal_form(word): word.lemma for word in _CARDINALS}
 _HEADS = {word: unit for unit, word in SCALE.items()}
 _FUSED_SCORE = re.compile(r"(?<=\w)score\b")
 

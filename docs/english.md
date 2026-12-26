@@ -404,6 +404,25 @@ For the complete reading, use `spell(121, "en", ordinal=True)`. The
 `.lexemes` attribute of an analysis still gives the ordered lemmas as
 strings. Use `.lexical_tree` to inspect their roles before ordering.
 
+### Irregular ordinals
+
+The lexicon pairs *one*, *two* and *three* with *first*, *second* and *third*.
+Each word has its own syllable count.
+For *twenty-second*, inflection keeps *two* as the underlying lexeme
+so that orthography can recognise the tens compound and supply the hyphen.
+
+```pycon
+>>> english.IRREGULAR_ORDINALS[english.TWO] is english.SECOND
+True
+>>> english.syllable_count(english.TWO), english.syllable_count(english.SECOND)
+(1, 2)
+>>> english.ordinal_form(english.TWO)
+'second'
+>>> english.spell(22, ordinal=True)
+'twenty-second'
+
+```
+
 ## Configure a writer
 
 [Writer](../numerals/writers/english.py) and `numerals` use the same [English phrase generator](../numerals/english/generation.py).
