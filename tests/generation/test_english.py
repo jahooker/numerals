@@ -60,7 +60,8 @@ class SharedEnglishGrammar(unittest.TestCase):
                 self.assertEqual(english.syllable_count(ordinal), count)
                 self.assertEqual(english.ordinal_form(cardinal), ordinal.lemma)
                 self.assertEqual(english.realise(english.Lexeme(cardinal.lemma), ordinal=True), ordinal.lemma)
-                self.assertEqual(recognise(ordinal.lemma, "en", ordinal=True), (cardinal,))
+                self.assertEqual(recognise(ordinal.lemma, "en", ordinal=True),
+                                 (english.OrdinalPhrase(cardinal),))
                 self.assertFalse(recognise(ordinal.lemma, "en", ordinal=False))
                 with self.assertRaises(ValueError):
                     english.ordinal_form(ordinal)
@@ -84,9 +85,22 @@ class SharedEnglishGrammar(unittest.TestCase):
 
     def test_ordinal_recognition_uses_the_standard_spelling(self):
         for n, text in [(0, "zeroth"), (12, "twelfth"), (20, "twentieth"), (21, "twenty-first")]:
-            self.assertEqual(recognise(text, "en", ordinal=True), (self.writer.lexicalise(n),))
+            self.assertEqual(recognise(text, "en", ordinal=True), (self.writer.lexicalise(n, ordinal=True),))
         for text in ("zeroeth", "twelveth", "twenty-oneth"):
             self.assertEqual(recognise(text, "en", ordinal=True), ())
+
+    def test_writer_realises_an_ordinal_from_its_structure(self):
+        custom = Writer(two_part_strategy=partial(Writer.tens_first, linker="::"), join_strategy=asyndeton)
+        phrase = english.OrdinalPhrase(self.writer.lexicalise(121))
+        self.assertEqual(custom.realise(phrase), "one hundred twenty::first")
+        self.assertEqual(self.writer.realise(phrase), "one hundred and twenty-first")
+        self.assertEqual(Writer(two_part_strategy=Writer.tens_last).realise(phrase),
+                         "one hundred, one and twentieth")
+        self.assertEqual(self.writer.realise(english.OrdinalPhrase(english.DIGITS[0])), "zeroeth")
+        signed = Writer(negative_strategy=lambda text: f"({text})")
+        self.assertEqual(signed.realise(signed.lexicalise(-21, ordinal=True)), "(twenty-first)")
+        with self.assertRaises(ValueError):
+            Writer(inverted=True).realise(phrase)
 
     def test_scale_is_local_to_the_writer(self):
         long = Writer(scale=LongScale, two_part_strategy=Writer.tens_first)

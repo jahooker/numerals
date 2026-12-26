@@ -22,6 +22,7 @@ from numerals import (
     decompositions,
     english,
     evaluate,
+    recognise,
     spanish,
 )
 from numerals.japanese import CONTEXTS, LIMIT, Context, Lexeme
@@ -58,7 +59,8 @@ assert 'numerals.japanese.parsing' not in sys.modules
                         continue
                     text = english.realise(phrase, **options)
                     result, = parse_all(text, "en", **options)
-                    self.assertEqual(result.lexical_tree, phrase)
+                    expected = english.OrdinalPhrase(phrase) if options.get("ordinal") else phrase
+                    self.assertEqual(result.lexical_tree, expected)
                     self.assertEqual(result.tree, english.interpret(phrase))
                     self.assertEqual(result.value, n)
         for text in ("nil", "nilth", "zero hundred", "one thousand zero", "one hundred hundred",
@@ -223,12 +225,30 @@ assert 'numerals.japanese.parsing' not in sys.modules
         self.assertEqual(parse("twenty-one thousandth", "en"), compose(21_000, EN))
         self.assertEqual(parse("  NEGATIVE  Twenty-First\n", "en"), Neg(compose(21, EN)))
 
-    def test_english_parses_share_a_lexical_tree(self):
-        expected = analyse(21, "en").lexical_tree
-        for text in ("twenty-one", "one and twenty", "twenty-first"):
-            result, = parse_all(text, "en")
-            self.assertEqual(result.lexical_tree, expected)
-            self.assertEqual(result.text, text)
+    def test_english_order_and_ordinal_scope(self):
+        cardinal, = recognise("twenty-one", "en")
+        self.assertEqual(recognise("one and twenty", "en"), (cardinal,))
+        ordinal, = recognise("twenty-first", "en")
+        self.assertEqual(ordinal, english.OrdinalPhrase(cardinal))
+        self.assertNotEqual(ordinal, cardinal)
+        self.assertEqual(parse("twenty-one", "en"), parse("twenty-first", "en"))
+        self.assertEqual(english.realise(ordinal), "twenty-first")
+
+    def test_ordinal_generation_and_recognition_are_inverse(self):
+        for n in (0, 1, 2, 3, 5, 8, 9, 12, 20, -21, 100, 500, 1500, -1500, 21_021, 10**12):
+            for phrase in english.generate(n, ordinal=True):
+                with self.subTest(n=n, phrase=phrase):
+                    self.assertIsInstance(phrase, english.OrdinalPhrase)
+                    text = english.realise(phrase)
+                    self.assertEqual(recognise(text, "en"), (phrase,))
+                    self.assertEqual(recognise(text, "en", ordinal=False), ())
+                    self.assertEqual(english.denote(phrase), n)
+                    result, = parse_all(text, "en")
+                    self.assertEqual(result.lexical_tree, phrase)
+                    self.assertEqual(result, analyse(result.tree, "en", ordinal=True))
+        for text in ("first hundred", "twenty-first thousand", "one and twentieth",
+                     "half a thousandth", "one and a half thousandth", "one dozen and first"):
+            self.assertFalse(recognise(text, "en"), text)
 
     def test_spanish_parses_share_a_lexical_tree(self):
         expected = analyse(21_021, "es").lexical_tree

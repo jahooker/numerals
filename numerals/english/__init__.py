@@ -84,6 +84,7 @@ if TYPE_CHECKING:
         LexicalTree,
         NegativePhrase,
         NumeralPhrase,
+        OrdinalPhrase,
         PostposedHalfPhrase,
         SequencePhrase,
         TensCompound,
@@ -108,8 +109,8 @@ _EXPORTS = {
     ".scales": ("EN", "SCALE", "LongScale", "Scale", "ShortScale",),
     "..interpretation.english": ("LEXICON", "denote", "interpret",),
     ".syntax": (
-        "Cardinal", "HalfPhrase", "LexicalTree", "NegativePhrase", "NumeralPhrase", "PostposedHalfPhrase",
-        "SequencePhrase", "TensCompound", "UnsignedNumeral",
+        "Cardinal", "HalfPhrase", "LexicalTree", "NegativePhrase", "NumeralPhrase", "OrdinalPhrase",
+        "PostposedHalfPhrase", "SequencePhrase", "TensCompound", "UnsignedNumeral",
     ),
     "..writers.english": (
         "Writer", "analyse", "asyndeton", "minus", "negative", "nwise_from_back", "polysyndeton",

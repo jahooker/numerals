@@ -61,6 +61,23 @@ for name in ('english.realisation', 'english.generation', 'writers.english', 'pa
 
 
 class Constituents(unittest.TestCase):
+    def test_ordinal_has_scope_over_a_complete_ordinary_cardinal(self):
+        for n, expected in [(500, ["five hundredth"]),
+                            (1500, ["one thousand five hundredth", "fifteen hundredth"]),
+                            (-1500, ["negative one thousand five hundredth", "negative fifteen hundredth"])]:
+            self.assertEqual([realise(p) for p in generate(n, ordinal=True)], expected)
+        for phrase in (english.FIRST, NIL, english.OrdinalPhrase(ONE), SequencePhrase((ONE, ONE)),
+                       english.HalfPhrase(THOUSAND), NumeralPhrase.dozens(ONE),
+                       NumeralPhrase(NumeralPhrase.dozens(ONE), THOUSAND)):
+            with self.subTest(phrase=phrase), self.assertRaises(ValueError):
+                english.OrdinalPhrase(phrase)
+        with self.assertRaises(ValueError):
+            realise(english.OrdinalPhrase(ONE), inverted=True)
+        with self.assertRaises(ValueError):
+            list(generate(12, context="things", ordinal=True))
+        with self.assertRaises(TypeError):
+            list(generate(21, ordinal=1))
+
     def test_nil_shares_a_value_with_zero_but_has_its_own_pronunciation(self):
         self.assertNotEqual(NIL, ZERO)
         self.assertEqual(denote(NIL), 0)

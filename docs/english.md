@@ -326,7 +326,7 @@ supplies *and*.
 1500
 >>> english.realise(hundreds)
 'fifteen hundred'
->>> english.realise(hundreds, ordinal=True)
+>>> english.realise(english.OrdinalPhrase(hundreds))
 'fifteen hundredth'
 
 ```
@@ -380,10 +380,32 @@ TensCompound(tens=CardinalLexeme(lemma='twenty'), units=CardinalLexeme(lemma='on
 
 ```
 
-The same tens compound can give *twenty-one*, *one and twenty* or
-*twenty-first*. Linearisation chooses the order and supplies *and*.
-Inflection selects the final word form. Orthography supplies spaces and
-hyphens.
+### Ordinal phrases
+
+The two word orders *twenty-one* and *one and twenty* share a tens compound.
+For *twenty-first*, an `OrdinalPhrase` takes that compound as its complement.
+For *one hundred and twenty-first*, it takes the whole hundreds phrase.
+Only the final word changes in either case.
+
+```pycon
+>>> ordinal, = english.generate(121, ordinal=True)
+>>> ordinal == english.OrdinalPhrase(phrase)
+True
+>>> english.realise(ordinal)
+'one hundred and twenty-first'
+>>> english.realise(ordinal.complement)
+'one hundred and twenty-one'
+>>> [english.realise(p) for p in english.generate(1500, ordinal=True)]
+['one thousand five hundredth', 'fifteen hundredth']
+
+```
+
+The ordinal construction excludes halves, counts in groups and digit sequences.
+For signed ordinals the sign belongs inside the complement. The shorthand
+`english.realise(phrase, ordinal=True)` still works for an ordinary cardinal.
+
+Linearisation orders the words of the complement and supplies *and*.
+Inflection selects the final word form. Orthography supplies spaces and hyphens.
 
 ```pycon
 >>> compound = phrase.post_head

@@ -23,6 +23,7 @@ from ..english.scales import SCALE, Scale, ShortScale
 from ..english.syntax import (
     Cardinal,
     LexicalTree,
+    OrdinalPhrase,
     SequencePhrase,
 )
 from ..expressions import (
@@ -201,8 +202,12 @@ def prefer_year(reading: Reading) -> int:
 
 
 def lexicalise(tree: Expr | Reading, *, scale: Mapping[int, Lexeme] = SCALE,
-               digit_names: Mapping[str, Lexeme] = DIGIT_NAMES) -> LexicalTree:
+               digit_names: Mapping[str, Lexeme] = DIGIT_NAMES, ordinal: bool = False) -> LexicalTree:
     """Select a lexical tree before choosing word order or inflection."""
+    if not isinstance(ordinal, bool):
+        raise TypeError("ordinal must be a boolean")
+    if ordinal and isinstance(tree, Reading):
+        raise ValueError("ordinal requires an ordinary English numeral")
     if isinstance(tree, SequenceReading):
         return SequencePhrase(tuple(lexicalise(part, scale=scale, digit_names=digit_names)
                                     for part in tree.parts))
@@ -210,7 +215,8 @@ def lexicalise(tree: Expr | Reading, *, scale: Mapping[int, Lexeme] = SCALE,
         return digit_names[tree.digit]
     if isinstance(tree, CardinalReading):
         tree = tree.expression
-    return phrase_for_expression(tree, scale)
+    phrase = phrase_for_expression(tree, scale)
+    return OrdinalPhrase(phrase) if ordinal else phrase
 
 
 @dataclass(frozen=True)

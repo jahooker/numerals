@@ -27,6 +27,7 @@ from .syntax import (
     HalfPhrase,
     NegativePhrase,
     NumeralPhrase,
+    OrdinalPhrase,
     PostposedHalfPhrase,
     TensCompound,
     UnsignedNumeral,
@@ -95,7 +96,7 @@ def _magnitude(words: list[Lexeme], inverted: bool) -> UnsignedNumeral:
 
 def candidates(text: str, *, ordinal: Optional[bool] = None,
                inverted: Optional[bool] = None, fuse_score: Optional[bool] = None,
-               context: Optional[str] = None) -> Iterator[Match[Cardinal]]:
+               context: Optional[str] = None) -> Iterator[Match[Cardinal | OrdinalPhrase]]:
     ordinals = flags(ordinal, "ordinal")
     orders = flags(inverted, "inverted")
     if ordinal and inverted:
@@ -129,16 +130,16 @@ def candidates(text: str, *, ordinal: Optional[bool] = None,
         context = "things" if grouped else "number"
     if (grouped and context != "things") or (negative and context == "things"):
         return
-    if is_ordinal and (context == "things" or HALF in tokens):
+    if is_ordinal and context == "things":
         return
     for order in orders:
         if order and is_ordinal:
             continue
         try:
-            phrase = _magnitude(tokens, order)
-            if negative:
-                phrase = NegativePhrase(NEGATIVE, phrase)
-            lemmas, surface, changes = render(phrase, ordinal=is_ordinal, inverted=order, fuse_score=fuse_score)
+            magnitude = _magnitude(tokens, order)
+            cardinal = NegativePhrase(NEGATIVE, magnitude) if negative else magnitude
+            phrase = OrdinalPhrase(cardinal) if is_ordinal else cardinal
+            lemmas, surface, changes = render(phrase, inverted=order, fuse_score=fuse_score)
         except ValueError:
             continue
         if surface == text:

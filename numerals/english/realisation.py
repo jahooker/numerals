@@ -27,10 +27,12 @@ from .syntax import (
     LexicalTree,
     NegativePhrase,
     NumeralPhrase,
+    OrdinalPhrase,
     PostposedHalfPhrase,
     SequencePhrase,
     TensCompound,
     UnsignedNumeral,
+    as_ordinal,
 )
 
 T = TypeVar("T")
@@ -48,6 +50,8 @@ class Lineariser(Generic[T]):
 
     def __call__(self, tree: LexicalTree, *, omit_initial_one: bool = False) -> tuple[T, ...]:
         match tree:
+            case OrdinalPhrase(complement):
+                return self(complement, omit_initial_one=omit_initial_one)
             case Lexeme() if tree in TENS_WORDS:
                 return self.compound(tree, None)
             case Lexeme():
@@ -109,7 +113,17 @@ def syllable_count(phrase: LexicalTree, *, inverted: bool = False,
                    overrides: Optional[Mapping[str, int]] = None) -> int:
     """Count citation-form syllables, with optional counts keyed by lemma."""
     words = linearise(phrase, inverted=inverted)
-    return sum(syllables(word, overrides) for word in words)
+    if not isinstance(phrase, OrdinalPhrase):
+        return sum(syllables(word, overrides) for word in words)
+    prefix = sum(syllables(word, overrides) for word in words[:-1])
+    last = words[-1]
+    for cardinal, ordinal in IRREGULAR_ORDINALS.items():
+        if last == cardinal:
+            return prefix + syllables(ordinal, overrides)
+    if overrides and (form := ordinal_form(last)) in overrides:
+        return prefix + syllables(Lexeme(form), overrides)
+    # The ending of twentieth adds a syllable. The ending of fourth does not.
+    return prefix + syllables(last, overrides) + int(last in TENS_WORDS)
 
 
 def ordinal_form(lemma: Lexeme | str, *, zero: str = "zeroth") -> str:
@@ -195,10 +209,11 @@ def segments(tree: LexicalTree) -> Iterator[LexicalTree]:
         yield tree
 
 
-def render(phrase: LexicalTree, *, inverted: bool = False, ordinal: bool = False,
+def render(phrase: LexicalTree, *, inverted: bool = False,
            omit_initial_one: bool = False, fuse_score: bool = False) -> tuple[tuple[str, ...], str, tuple[str, ...]]:
     """Keep the lemmas and inflection of one segment alongside the written form."""
     lexemes = linearise(phrase, inverted=inverted, omit_initial_one=omit_initial_one)
+    ordinal = isinstance(phrase, OrdinalPhrase)
     words = inflect(lexemes, ordinal=ordinal)
     changes = ()
     if words and (ordinal or words[-1].form != words[-1].lexeme.lemma):
@@ -213,9 +228,11 @@ def realise(phrase: LexicalTree, *, inverted: bool = False, ordinal: bool = Fals
     """Write a phrase directly, without computing or selecting a denotation."""
     if not isinstance(ordinal, bool) or not isinstance(inverted, bool):
         raise TypeError("ordinal and inverted must be booleans")
-    if ordinal and (inverted or isinstance(phrase, SequencePhrase)):
-        raise ValueError("ordinal requires an ordinary English numeral")
+    if ordinal:
+        phrase = as_ordinal(phrase)
+    if inverted and isinstance(phrase, OrdinalPhrase):
+        raise ValueError("inverted order is supported for cardinals only")
     return " ".join(
-        render(part, inverted=inverted, ordinal=ordinal, fuse_score=fuse_score)[1]
+        render(part, inverted=inverted, fuse_score=fuse_score)[1]
         for part in segments(phrase)
     )

@@ -133,4 +133,42 @@ class SequencePhrase:
 
 
 Cardinal = UnsignedNumeral | NegativePhrase
-LexicalTree = Cardinal | SequencePhrase
+
+
+def _ordinary(phrase: Cardinal) -> bool:
+    """Exclude counting constructions and halves even inside a larger phrase."""
+    match phrase:
+        case Lexeme():
+            return phrase in CARDINAL_WORDS
+        case TensCompound():
+            return True
+        case NegativePhrase(_, complement):
+            return _ordinary(complement)
+        case NumeralPhrase(pre_head, head, post_head):
+            return (head not in COUNTING_HEADS and _ordinary(pre_head)
+                    and (post_head is None or _ordinary(post_head)))
+        case _:
+            return False
+
+
+@dataclass(frozen=True)
+class OrdinalPhrase:
+    """Ordinality has scope over the whole cardinal, including any sign."""
+
+    complement: Cardinal
+
+    def __post_init__(self):
+        if not _ordinary(self.complement):
+            raise ValueError("ordinal requires an ordinary English numeral")
+
+
+LexicalTree = Cardinal | OrdinalPhrase | SequencePhrase
+
+
+def as_ordinal(phrase: LexicalTree) -> OrdinalPhrase:
+    """Accept the legacy ordinal=True option without adding a second layer."""
+    if isinstance(phrase, OrdinalPhrase):
+        return phrase
+    if isinstance(phrase, SequencePhrase):
+        raise ValueError("ordinal requires an ordinary English numeral")
+    return OrdinalPhrase(phrase)

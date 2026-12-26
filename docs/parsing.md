@@ -23,6 +23,20 @@ NumeralPhrase(pre_head=CardinalLexeme(lemma='fifteen'), head=Lexeme(lemma='hundr
 
 ```
 
+The final word *hundredth* marks the whole phrase as ordinal. Recognition
+keeps that information in the tree, so realisation needs no extra option.
+
+```pycon
+>>> ordinal, = recognise("fifteen hundredth", "en")
+>>> ordinal == english.OrdinalPhrase(phrase)
+True
+>>> english.realise(ordinal)
+'fifteen hundredth'
+>>> english.interpret(ordinal) == english.interpret(phrase)
+True
+
+```
+
 The [English interpreter](../numerals/interpretation/english.py) assigns
 multiplication to this construction. The decimal expansion of *fifteen*
 belongs to the arithmetic notation. In the phrase it is a single lexeme.
@@ -104,7 +118,7 @@ Mul(left=Atom(value=1), right=Atom(value=10))
 - `parse` requires exactly one distinct tree. If the analyses disagree on structure, it raises `AmbiguousNumeralError` with the alternatives in `.analyses`. Equal values alone cannot resolve that disagreement.
 - If no reading fits, `parse_all` returns `()` and `parse` raises `ParseError`, a subclass of `ValueError`. Invalid options raise errors even when using `parse_all`.
 
-Omitted options are inferred. Supply the same options as for `spell` to narrow the search. A tree records arithmetic, so pass the grammatical options again to reproduce a particular form, or use the analysis's `.text`.
+Omitted options are inferred. Supply the same options as for `spell` to narrow the search. `parse` returns only the arithmetic tree. To preserve English ordinality, use `recognise` or the `.lexical_tree` of a `parse_all` result. To preserve the exact wording, use the analysis's `.text`.
 
 ```pycon
 >>> tree = parse("negative twenty-first", "en")
@@ -135,9 +149,9 @@ python3 -m numerals --parse -l ja --context age はたち 二十一歳
 
 ## How the parser works
 
-[The shared parser](../numerals/parsing/__init__.py) normalises the input and asks the selected language to recognise a complete numeral. A negative marker applies to the entire tree, including when it follows a Spanish numeral.
+[The shared parser](../numerals/parsing/__init__.py) normalises the input and asks the selected language to recognise a complete numeral. A negative marker applies to the complete magnitude, including when it follows a Spanish numeral.
 
-[English](../numerals/english/parsing.py) recovers the cardinal lemma of a final ordinal and tries the permissible word orders. Both *twenty-one* and *one and twenty* give the same `TensCompound`. The parser splits larger phrases at their highest scale head. The position of a head limits which pre-head dependents it allows. *Fifteen hundred* can be a complete count, but a nested *hundred* in this grammar takes a single digit. This rules out *fifteen hundred thousand* before [interpretation](../numerals/interpretation/english.py).
+[English](../numerals/english/parsing.py) recovers the cardinal lemma of a final ordinal, builds the signed or unsigned cardinal, then wraps it in an `OrdinalPhrase`. Both *twenty-one* and *one and twenty* give the same `TensCompound`. The parser splits larger phrases at their highest scale head. The position of a head limits which pre-head dependents it allows. *Fifteen hundred* can be a complete count, but a nested *hundred* in this grammar takes a single digit. This rules out *fifteen hundred thousand* before [interpretation](../numerals/interpretation/english.py).
 
 ```pycon
 >>> from numerals import english, parse_all

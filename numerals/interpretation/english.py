@@ -1,4 +1,4 @@
-"""Interpret English cardinal constituents under a choice of scale."""
+"""Interpret English numeral constituents under a choice of scale."""
 
 from __future__ import annotations
 
@@ -27,6 +27,7 @@ from ..english.syntax import (
     HalfPhrase,
     NegativePhrase,
     NumeralPhrase,
+    OrdinalPhrase,
     PostposedHalfPhrase,
     SequencePhrase,
     TensCompound,
@@ -48,11 +49,12 @@ MYRIAD_SIZE = GROUP_SIZES[MYRIAD]
 _UNITS = {word: n for n, word in SCALE.items()}
 
 
-def interpret(phrase: Cardinal, *, scale: type[Scale] = ShortScale) -> Expr:
+def interpret(phrase: Cardinal | OrdinalPhrase, *, scale: type[Scale] = ShortScale) -> Expr:
     """Project a phrase onto the arithmetic expressions shared by the languages."""
     heads = scale_heads(scale)
     units = _UNITS if scale is ShortScale else {head: n for n, head in heads.items()}
-    return _interpret(phrase, units)
+    cardinal = phrase.complement if isinstance(phrase, OrdinalPhrase) else phrase
+    return _interpret(cardinal, units)
 
 
 def _unit(head: Lexeme, units: Mapping[Lexeme, int]) -> Atom:
@@ -90,12 +92,12 @@ def _interpret(phrase: Cardinal, units: Mapping[Lexeme, int]) -> Expr:
             raise TypeError("expected an English cardinal phrase")
 
 
-def denote(phrase: Cardinal, *, scale: type[Scale] = ShortScale) -> int:
-    """Return the integer denoted by a cardinal phrase."""
+def denote(phrase: Cardinal | OrdinalPhrase, *, scale: type[Scale] = ShortScale) -> int:
+    """Return the quantity or numerical position of a phrase."""
     return evaluate(interpret(phrase, scale=scale))
 
 
-def analyse_match(match: Match[Cardinal]) -> Optional[EnglishAnalysis]:
+def analyse_match(match: Match[Cardinal | OrdinalPhrase]) -> Optional[EnglishAnalysis]:
     phrase = match.phrase
     result = EnglishAnalysis(interpret(phrase), match.lexemes, match.text, match.changes, lexical_tree=phrase)
     # An in-range count can exceed the scale limit once grouped into dozens, etc.

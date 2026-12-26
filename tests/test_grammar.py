@@ -19,6 +19,8 @@ class Independence(unittest.TestCase):
 import sys
 from numerals import english, japanese, spanish
 assert english.realise(next(english.generate(21))) == "twenty-one"
+ordinal, = english.generate(21, ordinal=True)
+assert english.realise(ordinal) == "twenty-first"
 word = spanish.Lexeme("veintiuno")
 phrase = spanish.NumeralPhrase(word, spanish.MIL, word)
 assert next(spanish.generate(21_021)) == phrase
@@ -37,6 +39,9 @@ from numerals import english, japanese, recognise, spanish
 phrase, = recognise("fifteen hundred", "en")
 assert phrase == english.NumeralPhrase(english.Lexeme("fifteen"), english.Lexeme("hundred"))
 assert english.realise(phrase) == "fifteen hundred"
+ordinal, = recognise("fifteen hundredth", "en")
+assert ordinal == english.OrdinalPhrase(phrase)
+assert english.realise(ordinal) == "fifteen hundredth"
 assert recognise("fifteen hundred thousand", "en") == ()
 phrase, = recognise("veintiún mil veintiuno", "es")
 assert phrase.pre_head == phrase.post_head == spanish.Lexeme("veintiuno")

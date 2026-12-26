@@ -21,6 +21,7 @@ from .syntax import (
     HalfPhrase,
     NegativePhrase,
     NumeralPhrase,
+    OrdinalPhrase,
     PostposedHalfPhrase,
     TensCompound,
     UnsignedNumeral,
@@ -74,7 +75,7 @@ def mixed_dozen_phrases(count: UnsignedNumeral) -> tuple[UnsignedNumeral, Unsign
 
 def _candidates(n: int, scale: type[Scale], marker: Lexeme, divide: Divide,
                 choose: ChooseUnit, initial: Optional[Unit] = None, *,
-                context: str = "number", variants: bool = False) -> Iterator[Cardinal]:
+                context: str = "number", variants: bool = False, allow_halves: bool = True) -> Iterator[Cardinal]:
     """Offer the preferred wording of each construction unless variants are requested."""
     heads = scale_heads(scale)
     if scale is ShortScale:
@@ -149,7 +150,7 @@ def _candidates(n: int, scale: type[Scale], marker: Lexeme, divide: Divide,
                 yield from groups(value, size, head)
 
         # Halves of thousands and larger units are ordinary cardinal alternatives.
-        if 2 * value < 1000:
+        if not allow_halves or 2 * value < 1000:
             return
         if 2 * value in heads:
             yield HalfPhrase(heads[2 * value])
@@ -162,9 +163,16 @@ def _candidates(n: int, scale: type[Scale], marker: Lexeme, divide: Divide,
         yield NegativePhrase(marker, phrase) if n < 0 else phrase
 
 
-def generate(n: int, *, scale: type[Scale] = ShortScale, context: str = "number") -> Iterator[Cardinal]:
+def generate(n: int, *, scale: type[Scale] = ShortScale, context: str = "number",
+             ordinal: bool = False) -> Iterator[Cardinal | OrdinalPhrase]:
     """Yield the licensed English phrases for n in default-first order."""
-    yield from _candidates(n, scale, NEGATIVE, divmod, largest_unit, context=context, variants=True)
+    if not isinstance(ordinal, bool):
+        raise TypeError("ordinal must be a boolean")
+    if ordinal and context == "things":
+        raise ValueError("counting things requires a cardinal count")
+    for phrase in _candidates(n, scale, NEGATIVE, divmod, largest_unit, context=context,
+                              variants=True, allow_halves=not ordinal):
+        yield OrdinalPhrase(phrase) if ordinal else phrase
 
 
 def first_phrase(n: int, *, scale: type[Scale], marker: Lexeme, divide: Divide,

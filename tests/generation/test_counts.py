@@ -18,6 +18,14 @@ from numerals.english import lexicon
 
 
 class Counts(unittest.TestCase):
+    def test_ordinal_counts_use_the_final_word(self):
+        for n, expected in [(1, 1), (2, 2), (20, 3), (22, 4), (200, 3)]:
+            phrase = next(english.generate(n, ordinal=True))
+            self.assertEqual(syllable_count(phrase, "en"), expected)
+            self.assertEqual(lexeme_count(phrase, "en"), lexeme_count(phrase.complement, "en"))
+        phrase = next(english.generate(20, ordinal=True))
+        self.assertEqual(english.syllable_count(phrase, overrides={"twentieth": 2}), 2)
+
     def test_hundreds(self):
         brief = prefer_fewest_syllables("en")
         for n, counts, winner in [
