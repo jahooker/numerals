@@ -432,6 +432,18 @@ doesn't tell us whether to write *two* or *second*. So `inflect` takes
 the phrase, linearises it and uses the outer `OrdinalPhrase` to select
 the ordinal form of the final lexeme.
 
+The writer and the recogniser preserve the same phrase for *twenty-second*.
+
+```pycon
+>>> from numerals import recognise
+>>> result = english.Writer().analyse(22, ordinal=True)
+>>> result.lexical_tree == ordinal
+True
+>>> recognise(result.text, "en") == (ordinal,)
+True
+
+```
+
 The base can include a sign.
 The grammar excludes halves, counting groups such as *a dozen*,
 digit sequences and other ordinal phrases.

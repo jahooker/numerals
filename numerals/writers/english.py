@@ -195,8 +195,9 @@ class Writer:
 
         phrases: Phrases = {}
         tree = self._choose(source, phrases, context=context, allow_halves=not ordinal)
-        phrase = phrases[tree]
-        lexemes, text, changes = self._realise(OrdinalPhrase(phrase) if ordinal else phrase)
+        base = phrases[tree]
+        phrase = OrdinalPhrase(base) if ordinal else base
+        lexemes, text, changes = self._realise(phrase)
         return EnglishAnalysis(tree, lexemes, text, changes, lexical_tree=phrase)
 
     def _realise(self, phrase: LexicalTree, *,

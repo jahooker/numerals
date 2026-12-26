@@ -216,7 +216,7 @@ class EnglishLexicalisation(unittest.TestCase):
             ),
         )
         result = analyse(-1521, "en", ordinal=True)
-        self.assertEqual(result.lexical_tree, expected)
+        self.assertEqual(result.lexical_tree, english.OrdinalPhrase(expected))
         self.assertEqual(result.tree, compose(-1521, EN))
         self.assertEqual(result.text, "negative one thousand five hundred and twenty-first")
 
@@ -229,15 +229,16 @@ class EnglishLexicalisation(unittest.TestCase):
         self.assertEqual(hundreds, english.NumeralPhrase(
             english.Lexeme("fifteen"), english.Lexeme("hundred")))
 
-    def test_one_tree_supports_both_orders_and_the_ordinal(self):
+    def test_both_orders_and_the_ordinal_share_a_base(self):
         tree = english.lexicalise(compose(21, EN))
         twenty, one = english.Lexeme("twenty"), english.Lexeme("one")
         self.assertEqual(tree, english.TensCompound(twenty, one))
         self.assertEqual(english.linearise(tree), (twenty, one))
         self.assertEqual(english.linearise(tree, inverted=True),
                          (one, english.Lexeme("and"), twenty))
-        for options in ({}, {"inverted": True}, {"ordinal": True}):
+        for options in ({}, {"inverted": True}):
             self.assertEqual(analyse(21, "en", **options).lexical_tree, tree)
+        self.assertEqual(analyse(21, "en", ordinal=True).lexical_tree, english.OrdinalPhrase(tree))
 
     def test_inflection_precedes_orthography(self):
         tree = english.lexicalise(compose(21_021, EN))

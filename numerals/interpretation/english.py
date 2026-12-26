@@ -98,7 +98,7 @@ def denote(phrase: Numeral | OrdinalPhrase, *, scale: type[Scale] = ShortScale) 
     return evaluate(interpret(phrase, scale=scale))
 
 
-def analyse_match(match: Match[Numeral]) -> Optional[EnglishAnalysis]:
+def analyse_match(match: Match[Numeral | OrdinalPhrase]) -> Optional[EnglishAnalysis]:
     phrase = match.phrase
     result = EnglishAnalysis(interpret(phrase), match.lexemes, match.text, match.changes, lexical_tree=phrase)
     # An in-range count can exceed the scale limit once grouped into dozens, etc.

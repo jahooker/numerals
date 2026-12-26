@@ -36,6 +36,24 @@ belongs to the arithmetic notation. In the phrase it is a single lexeme.
 
 ```
 
+In *negative fifteen hundredth*, the ordinal ending appears on *hundred*.
+The `OrdinalPhrase` includes the sign in its base. `recognise` preserves
+that structure, while `parse` gives the same arithmetic expression for
+the ordinal and its base.
+
+```pycon
+>>> from numerals import parse
+>>> base, = recognise("negative fifteen hundred", "en")
+>>> ordinal, = recognise("negative fifteen hundredth", "en")
+>>> ordinal == english.OrdinalPhrase(base)
+True
+>>> english.realise(ordinal)
+'negative fifteen hundredth'
+>>> parse("negative fifteen hundredth", "en") == parse("negative fifteen hundred", "en")
+True
+
+```
+
 `recognise` checks structure and spelling. `parse_all` also checks
 constraints on the value. In Japanese, 十三月 has a numeral followed by
 the month counter, but the calendar context permits only months 1 to 12.

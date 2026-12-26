@@ -96,7 +96,7 @@ def _magnitude(words: list[Lexeme], inverted: bool) -> UnsignedNumeral:
 
 def candidates(text: str, *, ordinal: Optional[bool] = None,
                inverted: Optional[bool] = None, fuse_score: Optional[bool] = None,
-               context: Optional[str] = None) -> Iterator[Match[Numeral]]:
+               context: Optional[str] = None) -> Iterator[Match[Numeral | OrdinalPhrase]]:
     ordinals = flags(ordinal, "ordinal")
     orders = flags(inverted, "inverted")
     if ordinal and inverted:
@@ -130,17 +130,16 @@ def candidates(text: str, *, ordinal: Optional[bool] = None,
         context = "things" if grouped else "number"
     if (grouped and context != "things") or (negative and context == "things"):
         return
-    if is_ordinal and (context == "things" or HALF in tokens):
+    if is_ordinal and context == "things":
         return
     for order in orders:
         if order and is_ordinal:
             continue
         try:
-            phrase = _magnitude(tokens, order)
-            if negative:
-                phrase = NegativePhrase(NEGATIVE, phrase)
-            reading = OrdinalPhrase(phrase) if is_ordinal else phrase
-            lemmas, surface, changes = render(reading, inverted=order, fuse_score=fuse_score)
+            magnitude = _magnitude(tokens, order)
+            base = NegativePhrase(NEGATIVE, magnitude) if negative else magnitude
+            phrase = OrdinalPhrase(base) if is_ordinal else base
+            lemmas, surface, changes = render(phrase, inverted=order, fuse_score=fuse_score)
         except ValueError:
             continue
         if surface == text:

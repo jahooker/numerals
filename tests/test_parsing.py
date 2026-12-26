@@ -22,6 +22,7 @@ from numerals import (
     decompositions,
     english,
     evaluate,
+    recognise,
     spanish,
 )
 from numerals.japanese import CONTEXTS, LIMIT, Context, Lexeme
@@ -59,7 +60,7 @@ assert 'numerals.japanese.parsing' not in sys.modules
                     reading = english.OrdinalPhrase(phrase) if options.get("ordinal") else phrase
                     text = english.realise(reading, inverted=options.get("inverted", False))
                     result, = parse_all(text, "en", **options)
-                    self.assertEqual(result.lexical_tree, phrase)
+                    self.assertEqual(result.lexical_tree, reading)
                     self.assertEqual(result.tree, english.interpret(phrase))
                     self.assertEqual(result.value, n)
         for text in ("nil", "nilth", "zero hundred", "one thousand zero", "one hundred hundred",
@@ -224,12 +225,26 @@ assert 'numerals.japanese.parsing' not in sys.modules
         self.assertEqual(parse("twenty-one thousandth", "en"), compose(21_000, EN))
         self.assertEqual(parse("  NEGATIVE  Twenty-First\n", "en"), Neg(compose(21, EN)))
 
-    def test_english_parses_share_a_lexical_tree(self):
+    def test_english_word_orders_share_a_lexical_tree(self):
         expected = analyse(21, "en").lexical_tree
-        for text in ("twenty-one", "one and twenty", "twenty-first"):
+        for text in ("twenty-one", "one and twenty"):
             result, = parse_all(text, "en")
             self.assertEqual(result.lexical_tree, expected)
             self.assertEqual(result.text, text)
+
+    def test_ordinal_recognition_matches_writer_analysis(self):
+        for text, cardinal in [("twenty-second", "twenty-two"),
+                               ("fifteen hundredth", "fifteen hundred"),
+                               ("negative twenty-first", "negative twenty-one")]:
+            with self.subTest(text=text):
+                base, = recognise(cardinal, "en")
+                ordinal, = recognise(text, "en")
+                self.assertEqual(ordinal, english.OrdinalPhrase(base))
+                self.assertEqual(english.realise(ordinal), text)
+                self.assertEqual(parse(text, "en"), parse(cardinal, "en"))
+                result, = parse_all(text, "en")
+                self.assertEqual(result.lexical_tree, ordinal)
+                self.assertEqual(result, analyse(result.tree, "en", ordinal=True))
 
     def test_spanish_parses_share_a_lexical_tree(self):
         expected = analyse(21_021, "es").lexical_tree
@@ -406,6 +421,8 @@ class Rejection(unittest.TestCase):
         for lang, bad in [
             ("en", ["hundred", "and", "one and", "one hundred one", "first hundred",
                     "one thousand and five hundred", "one hundred hundred",
+                    "twenty-first thousand", "one and twentieth", "half a thousandth",
+                    "one and a half thousandth", "one dozen and first",
                     "fifteen hundred thousand", "one two", "twenty--one",
                     "zero hundred", "negative zero", "negative negative one",
                     "one million one million", "seven cats", "one " * 5000]),

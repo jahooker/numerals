@@ -57,7 +57,8 @@ class SharedEnglishGrammar(unittest.TestCase):
                 self.assertIs(english.IRREGULAR_ORDINALS[cardinal], ordinal)
                 self.assertEqual(english.syllable_count(ordinal), count)
                 self.assertEqual(english.ordinal_form(english.Lexeme(cardinal.lemma)), ordinal.lemma)
-                self.assertEqual(recognise(ordinal.lemma, "en", ordinal=True), (cardinal,))
+                self.assertEqual(recognise(ordinal.lemma, "en", ordinal=True),
+                                 (english.OrdinalPhrase(cardinal),))
                 self.assertFalse(recognise(ordinal.lemma, "en", ordinal=False))
                 with self.assertRaises(ValueError):
                     english.denote(ordinal)
@@ -94,7 +95,8 @@ class SharedEnglishGrammar(unittest.TestCase):
 
     def test_ordinal_recognition_uses_the_standard_spelling(self):
         for n, text in [(0, "zeroth"), (12, "twelfth"), (20, "twentieth"), (21, "twenty-first")]:
-            self.assertEqual(recognise(text, "en", ordinal=True), (self.writer.lexicalise(n),))
+            expected = english.OrdinalPhrase(self.writer.lexicalise(n))
+            self.assertEqual(recognise(text, "en", ordinal=True), (expected,))
         for text in ("zeroeth", "twelveth", "twenty-oneth"):
             self.assertEqual(recognise(text, "en", ordinal=True), ())
 

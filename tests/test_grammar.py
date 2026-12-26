@@ -37,6 +37,7 @@ from numerals import english, japanese, recognise, spanish
 phrase, = recognise("fifteen hundred", "en")
 assert phrase == english.NumeralPhrase(english.Lexeme("fifteen"), english.Lexeme("hundred"))
 assert english.realise(phrase) == "fifteen hundred"
+assert recognise("fifteen hundredth", "en") == (english.OrdinalPhrase(phrase),)
 assert recognise("fifteen hundred thousand", "en") == ()
 phrase, = recognise("veintiún mil veintiuno", "es")
 assert phrase.pre_head == phrase.post_head == spanish.Lexeme("veintiuno")
