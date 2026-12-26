@@ -17,7 +17,7 @@ phrases, preserving the structure even when several phrases share a value.
 >>> from numerals import english, recognise
 >>> phrase, = recognise("fifteen hundred", "en")
 >>> phrase
-NumeralPhrase(pre_head=Lexeme(lemma='fifteen'), head=Lexeme(lemma='hundred'), post_head=None)
+NumeralPhrase(pre_head=CardinalLexeme(lemma='fifteen'), head=Lexeme(lemma='hundred'), post_head=None)
 >>> english.realise(phrase)
 'fifteen hundred'
 
@@ -143,7 +143,7 @@ python3 -m numerals --parse -l ja --context age はたち 二十一歳
 >>> from numerals import english, parse_all
 >>> result, = parse_all("fifteen hundred", "en")
 >>> result.lexical_tree
-NumeralPhrase(pre_head=Lexeme(lemma='fifteen'), head=Lexeme(lemma='hundred'), post_head=None)
+NumeralPhrase(pre_head=CardinalLexeme(lemma='fifteen'), head=Lexeme(lemma='hundred'), post_head=None)
 >>> english.interpret(result.lexical_tree) == result.tree
 True
 

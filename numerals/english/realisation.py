@@ -9,13 +9,17 @@ from .lexicon import (
     COUNTING_HEADS,
     DIGIT_WORDS,
     HALF,
+    IRREGULAR_ORDINALS,
+    NINE,
     ONE,
     PLURALS,
     SCORE,
     STANDALONE_WORDS,
     TENS_WORDS,
+    ZERO,
     A,
     Lexeme,
+    OrdinalLexeme,
     syllables,
 )
 from .syntax import (
@@ -108,27 +112,31 @@ def syllable_count(phrase: LexicalTree, *, inverted: bool = False,
     return sum(syllables(word, overrides) for word in words)
 
 
-# Match irregular words before shorter spelling rules: "one" ends in "ne", "two" in "o".
-_ORDINAL_ENDINGS = (
-    ("one", "first"),
-    ("two", "second"),
-    ("three", "third"),
-    ("ve", "fth"),    # five, twelve
-    ("ne", "nth"),    # nine
-    ("ght", "ghth"),  # eight, nought
-    ("y", "ieth"),    # twenty
-    ("o", "oeth"),    # a group ending in zero
-)
+def ordinal_form(lemma: Lexeme | str, *, zero: str = "zeroth") -> str:
+    """Select a lexical ordinal or spell the regular form with -th."""
+    stem = lemma.lemma if isinstance(lemma, Lexeme) else lemma
+    if isinstance(lemma, OrdinalLexeme) or any(stem == word.lemma for word in IRREGULAR_ORDINALS.values()):
+        raise ValueError("expected a cardinal, got an ordinal")
+    for cardinal, ordinal in IRREGULAR_ORDINALS.items():
+        if lemma == cardinal:
+            return ordinal.lemma
+        # Only a writer group needs suffix matching. Its linker can be empty.
+        if isinstance(lemma, str) and lemma.endswith(cardinal.lemma):
+            return lemma.removesuffix(cardinal.lemma) + ordinal.lemma
 
-
-def ordinal_form(lemma: str, *, zero: str = "zeroth") -> str:
-    """Inflect a single lemma or the end of a writer group, preserving its joins."""
-    if lemma == "zero":
+    if stem == ZERO.lemma:
         return zero
-    for ending, replacement in _ORDINAL_ENDINGS:
-        if lemma.endswith(ending):
-            return lemma.removesuffix(ending) + replacement
-    return lemma + "th"
+    if stem.endswith("ve"):  # five, twelve
+        stem = stem.removesuffix("ve") + "f"
+    elif stem.endswith(NINE.lemma):
+        stem = stem.removesuffix("e")
+    elif stem.endswith("ght"):  # eight, nought
+        stem = stem.removesuffix("t")
+    elif stem.endswith("y"):
+        stem = stem.removesuffix("y") + "ie"
+    elif stem.endswith("o"):
+        stem += "e"
+    return stem + "th"
 
 
 @dataclass(frozen=True)
@@ -151,7 +159,7 @@ def inflect(lexemes: tuple[Lexeme, ...], *, ordinal: bool = False) -> tuple[Word
         last = lexemes[-1]
         if any(head in lexemes for head in COUNTING_HEADS) or last in STANDALONE_WORDS or HALF in lexemes:
             raise ValueError("ordinal requires an ordinary English numeral")
-        forms[-1] = WordForm(last, ordinal_form(last.lemma))
+        forms[-1] = WordForm(last, ordinal_form(last))
     elif lexemes and lexemes[-1] in PLURALS:
         last = lexemes[-1]
         pre_head = tuple(word.lemma for word in lexemes[:-1])

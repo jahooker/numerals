@@ -15,9 +15,26 @@ class Lexeme:
         if not isinstance(self.lemma, str) or not self.lemma:
             raise TypeError("expected a nonempty lemma")
 
+    def __eq__(self, other: object) -> bool:
+        # A hand-built Lexeme("one") still refers to the entry ONE.
+        if not isinstance(other, Lexeme):
+            return NotImplemented
+        return self.lemma == other.lemma
+
+
+@dataclass(frozen=True, eq=False)
+class CardinalLexeme(Lexeme):
+    """A simple cardinal such as one, twelve or twenty."""
+
+
+@dataclass(frozen=True, eq=False)
+class OrdinalLexeme(Lexeme):
+    """An ordinal word with its own lexical entry."""
+
 
 _COUNTS: dict[Lexeme, int] = {}
-_CARDINALS: dict[int, Lexeme] = {}
+_CARDINALS: dict[int, CardinalLexeme] = {}
+IRREGULAR_ORDINALS: dict[CardinalLexeme, OrdinalLexeme] = {}
 VALUES: dict[Lexeme, int] = {}
 GROUP_HEADS: dict[int, Lexeme] = {}
 PLURALS: dict[Lexeme, str] = {}
@@ -32,15 +49,15 @@ def _count(n: int) -> int:
     return n
 
 
-def _word(lemma: str, *, syllables: int, value: Optional[int] = None, digit: Optional[str] = None,
+def _word(lemma: str | Lexeme, *, syllables: int, value: Optional[int] = None, digit: Optional[str] = None,
           group: Optional[int] = None, plural: Optional[str] = None,
           scale: Optional[int] = None) -> Lexeme:
     """Declare a built-in word. Constructing a Lexeme elsewhere never changes the vocabulary."""
-    word = Lexeme(lemma)
+    word = Lexeme(lemma) if isinstance(lemma, str) else lemma
     if word in _COUNTS:
-        raise ValueError(f"duplicate lemma {lemma!r}")
+        raise ValueError(f"duplicate lemma {word.lemma!r}")
     if sum(role is not None for role in (value, digit, group, scale)) > 1:
-        raise ValueError(f"conflicting roles for {lemma!r}")
+        raise ValueError(f"conflicting roles for {word.lemma!r}")
     if plural is not None and group is None:
         raise ValueError("only a counting unit can have a plural form")
     _COUNTS[word] = _count(syllables)
@@ -59,14 +76,23 @@ def _word(lemma: str, *, syllables: int, value: Optional[int] = None, digit: Opt
     return word
 
 
-def _cardinal(lemma: str, *, syllables: int, value: int) -> Lexeme:
+def _cardinal(lemma: str, *, syllables: int, value: int) -> CardinalLexeme:
     """Include this word in the ordinary cardinal grammar as well as assigning its value."""
     if value not in (*range(20), *range(20, 100, 10)):
         raise ValueError(f"expected a digit, teen or multiple of ten, got {value}")
     if value in _CARDINALS:
         raise ValueError(f"duplicate ordinary cardinal for {value}")
-    word = _word(lemma, syllables=syllables, value=value)
+    word = CardinalLexeme(lemma)
+    _word(word, syllables=syllables, value=value)
     _CARDINALS[value] = word
+    return word
+
+
+def _ordinal(lemma: str, *, syllables: int, cardinal: CardinalLexeme) -> OrdinalLexeme:
+    """Declare a whole word that replaces its cardinal in ordinal use."""
+    word = OrdinalLexeme(lemma)
+    _word(word, syllables=syllables)
+    IRREGULAR_ORDINALS[cardinal] = word
     return word
 
 
@@ -116,6 +142,10 @@ SIXTY = _cardinal("sixty", syllables=2, value=60)
 SEVENTY = _cardinal("seventy", syllables=3, value=70)
 EIGHTY = _cardinal("eighty", syllables=2, value=80)
 NINETY = _cardinal("ninety", syllables=2, value=90)
+
+FIRST = _ordinal("first", syllables=1, cardinal=ONE)
+SECOND = _ordinal("second", syllables=2, cardinal=TWO)
+THIRD = _ordinal("third", syllables=1, cardinal=THREE)
 
 DIGIT_WORDS = tuple(_CARDINALS[n] for n in range(10))
 TEEN_WORDS = tuple(_CARDINALS[n] for n in range(10, 20))

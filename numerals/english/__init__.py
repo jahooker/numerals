@@ -8,16 +8,25 @@ from .lexicon import (
     DIGIT_NAMES,
     DIGITS,
     DOZEN,
+    FIRST,
     GROSS,
     HALF,
+    IRREGULAR_ORDINALS,
     MINUS,
     MYRIAD,
     NEGATIVE,
+    ONE,
     SCORE,
+    SECOND,
     TEENS,
     TENS,
+    THIRD,
+    THREE,
+    TWO,
     A,
+    CardinalLexeme,
     Lexeme,
+    OrdinalLexeme,
 )
 
 if TYPE_CHECKING:
@@ -109,8 +118,9 @@ _EXPORTS = {
 }
 _MODULES = {name: module for module, names in _EXPORTS.items() for name in names}
 __all__ = [
-    "A", "AND", "DIGIT_NAMES", "DIGITS", "DOZEN", "GROSS", "HALF", "Lexeme", "MINUS", "MYRIAD",
-    "NEGATIVE", "SCORE", "TEENS", "TENS", *_MODULES,
+    "A", "AND", "CardinalLexeme", "DIGIT_NAMES", "DIGITS", "DOZEN", "FIRST", "GROSS", "HALF",
+    "IRREGULAR_ORDINALS", "Lexeme", "MINUS", "MYRIAD", "NEGATIVE", "ONE", "OrdinalLexeme",
+    "SCORE", "SECOND", "TEENS", "TENS", "THIRD", "THREE", "TWO", *_MODULES,
 ]
 
 

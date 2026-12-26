@@ -49,6 +49,30 @@ class SharedEnglishGrammar(unittest.TestCase):
         self.assertEqual(inverted.cardinal(121), "one hundred, one and twenty")
         self.assertEqual(inverted.ordinal(121), "one hundred, one and twentieth")
 
+    def test_lexical_ordinals(self):
+        for cardinal, ordinal, count in [(english.ONE, english.FIRST, 1),
+                                         (english.TWO, english.SECOND, 2),
+                                         (english.THREE, english.THIRD, 1)]:
+            with self.subTest(cardinal=cardinal):
+                self.assertIsInstance(cardinal, english.CardinalLexeme)
+                self.assertIsInstance(ordinal, english.OrdinalLexeme)
+                self.assertIs(english.IRREGULAR_ORDINALS[cardinal], ordinal)
+                self.assertEqual(english.syllable_count(ordinal), count)
+                self.assertEqual(english.ordinal_form(cardinal), ordinal.lemma)
+                self.assertEqual(english.realise(english.Lexeme(cardinal.lemma), ordinal=True), ordinal.lemma)
+                self.assertEqual(recognise(ordinal.lemma, "en", ordinal=True), (cardinal,))
+                self.assertFalse(recognise(ordinal.lemma, "en", ordinal=False))
+                with self.assertRaises(ValueError):
+                    english.ordinal_form(ordinal)
+                with self.assertRaises(ValueError):
+                    english.ordinal_form(ordinal.lemma)
+                with self.assertRaises(ValueError):
+                    english.denote(ordinal)
+
+    def test_lexeme_and_group_have_different_boundaries(self):
+        self.assertEqual(english.ordinal_form(english.Lexeme("stone")), "stoneth")
+        self.assertEqual(english.ordinal_form("twentyone"), "twentyfirst")
+
     def test_ordinal_endings_survive_custom_joining(self):
         writer = Writer(two_part_strategy=partial(Writer.tens_first, linker="::"),
                         join_strategy=asyndeton)

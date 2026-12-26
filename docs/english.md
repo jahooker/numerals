@@ -371,12 +371,12 @@ expression for eleven to one lexeme.
 ```pycon
 >>> from numerals import EN, analyse, compose
 >>> english.lexicalise(compose(11, EN))
-Lexeme(lemma='eleven')
+CardinalLexeme(lemma='eleven')
 >>> phrase = analyse(121, "en").lexical_tree
 >>> phrase.pre_head, phrase.head
-(Lexeme(lemma='one'), Lexeme(lemma='hundred'))
+(CardinalLexeme(lemma='one'), Lexeme(lemma='hundred'))
 >>> phrase.post_head
-TensCompound(tens=Lexeme(lemma='twenty'), units=Lexeme(lemma='one'))
+TensCompound(tens=CardinalLexeme(lemma='twenty'), units=CardinalLexeme(lemma='one'))
 
 ```
 
@@ -389,12 +389,12 @@ hyphens.
 >>> compound = phrase.post_head
 >>> lexemes = english.linearise(compound)
 >>> lexemes
-(Lexeme(lemma='twenty'), Lexeme(lemma='one'))
+(CardinalLexeme(lemma='twenty'), CardinalLexeme(lemma='one'))
 >>> english.linearise(compound, inverted=True)
-(Lexeme(lemma='one'), Lexeme(lemma='and'), Lexeme(lemma='twenty'))
+(CardinalLexeme(lemma='one'), Lexeme(lemma='and'), CardinalLexeme(lemma='twenty'))
 >>> forms = english.inflect(lexemes, ordinal=True)
 >>> forms[-1]
-WordForm(lexeme=Lexeme(lemma='one'), form='first')
+WordForm(lexeme=CardinalLexeme(lemma='one'), form='first')
 >>> english.orthography(forms)
 'twenty-first'
 
@@ -403,6 +403,30 @@ WordForm(lexeme=Lexeme(lemma='one'), form='first')
 For the complete reading, use `spell(121, "en", ordinal=True)`. The
 `.lexemes` attribute of an analysis still gives the ordered lemmas as
 strings. Use `.lexical_tree` to inspect their roles before ordering.
+
+### Lexical ordinals
+
+The lexicon pairs three simple cardinals with whole ordinal words.
+For *twenty-first*, the grammar selects *first* for the final *one*.
+For *twenty-fourth*, it forms *fourth* by adding *-th* to *four*.
+
+```pycon
+>>> english.ONE
+CardinalLexeme(lemma='one')
+>>> english.IRREGULAR_ORDINALS[english.ONE] is english.FIRST
+True
+>>> english.FIRST
+OrdinalLexeme(lemma='first')
+>>> english.ordinal_form(english.ONE)
+'first'
+>>> english.ordinal_form("twenty::one")
+'twenty::first'
+
+```
+
+The word form keeps the original cardinal so that orthography can still
+recognise a tens compound. A grouped writer has already joined the words,
+so it matches the final cardinal spelling and preserves the preceding text.
 
 ## Configure a writer
 
@@ -536,6 +560,7 @@ Give its syllable count in isolation and its role in the grammar.
 | Declaration | Use |
 | --- | --- |
 | `ZERO = _cardinal("zero", syllables=2, value=0)` | Generate and parse *zero* as an ordinary cardinal. |
+| `FIRST = _ordinal("first", syllables=1, cardinal=ONE)` | Select *first* as the ordinal of *one*. |
 | `NIL = _word("nil", syllables=1, value=0)` | Interpret *nil* as 0 when supplied directly. |
 | `OH = _word("oh", syllables=1, digit="0")` | Read 0 as *oh* in a digit string. |
 | `MYRIAD = _word("myriad", syllables=3, group=10_000, plural="myriads")` | Generate and parse *a myriad* and *two myriads* when counting things. |

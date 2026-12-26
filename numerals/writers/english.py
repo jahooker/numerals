@@ -455,11 +455,11 @@ class Writer:
 
     # Retain the vocabulary tables for clients that inspect the Writer API.
     _0_to_9: ClassVar = {
-        n: {Cardinal: word.lemma, Ordinal: realisation.ordinal_form(word.lemma, zero="zeroeth")}
+        n: {Cardinal: word.lemma, Ordinal: realisation.ordinal_form(word, zero="zeroeth")}
         for n, word in DIGITS.items()
     }
     _10_to_19: ClassVar = {
-        n: {Cardinal: word.lemma, Ordinal: realisation.ordinal_form(word.lemma)}
+        n: {Cardinal: word.lemma, Ordinal: realisation.ordinal_form(word)}
         for n, word in TEENS.items()
     }
     tens = {1: TEENS[0].lemma, **{n: word.lemma for n, word in TENS.items()}}
