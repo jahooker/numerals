@@ -17,9 +17,9 @@ from .lexicon import (
 )
 from .scales import EN, Scale, ShortScale, scale_heads
 from .syntax import (
-    Cardinal,
     HalfPhrase,
     NegativePhrase,
+    Numeral,
     NumeralPhrase,
     PostposedHalfPhrase,
     TensCompound,
@@ -74,7 +74,7 @@ def mixed_dozen_phrases(count: UnsignedNumeral) -> tuple[UnsignedNumeral, Unsign
 
 def _candidates(n: int, scale: type[Scale], marker: Lexeme, divide: Divide,
                 choose: ChooseUnit, initial: Optional[Unit] = None, *,
-                context: str = "number", variants: bool = False) -> Iterator[Cardinal]:
+                context: str = "number", variants: bool = False) -> Iterator[Numeral]:
     """Offer the preferred wording of each construction unless variants are requested."""
     heads = scale_heads(scale)
     if scale is ShortScale:
@@ -162,13 +162,13 @@ def _candidates(n: int, scale: type[Scale], marker: Lexeme, divide: Divide,
         yield NegativePhrase(marker, phrase) if n < 0 else phrase
 
 
-def generate(n: int, *, scale: type[Scale] = ShortScale, context: str = "number") -> Iterator[Cardinal]:
+def generate(n: int, *, scale: type[Scale] = ShortScale, context: str = "number") -> Iterator[Numeral]:
     """Yield the licensed English phrases for n in default-first order."""
     yield from _candidates(n, scale, NEGATIVE, divmod, largest_unit, context=context, variants=True)
 
 
 def first_phrase(n: int, *, scale: type[Scale], marker: Lexeme, divide: Divide,
-                 choose: ChooseUnit, initial: Optional[Unit] = None) -> Cardinal:
+                 choose: ChooseUnit, initial: Optional[Unit] = None) -> Numeral:
     """Use the default or a caller-supplied head."""
     result = next(_candidates(n, scale, marker, divide, choose, initial), None)
     if result is None:

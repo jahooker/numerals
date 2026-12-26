@@ -404,6 +404,31 @@ For the complete reading, use `spell(121, "en", ordinal=True)`. The
 `.lexemes` attribute of an analysis still gives the ordered lemmas as
 strings. Use `.lexical_tree` to inspect their roles before ordering.
 
+### Ordinal phrases
+
+In *twenty-second*, ordinality applies to the whole numeral *twenty-two*.
+An `OrdinalPhrase` keeps that numeral as its `base`.
+The two structures differ, but their arithmetic projections are the same.
+For the ordinal, 22 represents a position in an ordering.
+
+```pycon
+>>> base = english.TensCompound(Lexeme("twenty"), english.TWO)
+>>> ordinal = english.OrdinalPhrase(base=base)
+>>> ordinal.base == base
+True
+>>> english.interpret(ordinal) == english.interpret(base)
+True
+>>> english.denote(ordinal)
+22
+
+```
+
+The base can include a sign.
+The grammar excludes halves, counting groups such as *a dozen*,
+digit sequences and other ordinal phrases.
+For now, construct ordinal phrases directly for interpretation.
+To spell an ordinal, use `english.realise(base, ordinal=True)`.
+
 ### Irregular ordinals
 
 The lexicon pairs *one*, *two* and *three* with *first*, *second* and *third*.

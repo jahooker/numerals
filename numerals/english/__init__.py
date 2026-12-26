@@ -77,11 +77,12 @@ if TYPE_CHECKING:
     )
     from .scales import EN, SCALE, LongScale, Scale, ShortScale
     from .syntax import (
-        Cardinal,
         HalfPhrase,
         LexicalTree,
         NegativePhrase,
+        Numeral,
         NumeralPhrase,
+        OrdinalPhrase,
         PostposedHalfPhrase,
         SequencePhrase,
         TensCompound,
@@ -106,8 +107,8 @@ _EXPORTS = {
     ".scales": ("EN", "SCALE", "LongScale", "Scale", "ShortScale",),
     "..interpretation.english": ("LEXICON", "denote", "interpret",),
     ".syntax": (
-        "Cardinal", "HalfPhrase", "LexicalTree", "NegativePhrase", "NumeralPhrase", "PostposedHalfPhrase",
-        "SequencePhrase", "TensCompound", "UnsignedNumeral",
+        "HalfPhrase", "LexicalTree", "NegativePhrase", "Numeral", "NumeralPhrase", "OrdinalPhrase",
+        "PostposedHalfPhrase", "SequencePhrase", "TensCompound", "UnsignedNumeral",
     ),
     "..writers.english": (
         "Writer", "analyse", "asyndeton", "minus", "negative", "nwise_from_back", "polysyndeton",

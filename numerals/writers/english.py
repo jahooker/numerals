@@ -12,11 +12,11 @@ from .._validation import check_integer
 from ..analysis import EnglishAnalysis, prepare
 from ..english.lexicon import DIGIT_NAMES, DIGITS, MINUS, NEGATIVE, TEENS, TENS, Lexeme
 from ..english.scales import Scale, ShortScale, check_scale
-from ..english.syntax import Cardinal as CardinalPhrase
 from ..english.syntax import (
     HalfPhrase,
     LexicalTree,
     NegativePhrase,
+    Numeral,
     PostposedHalfPhrase,
     SequencePhrase,
     UnsignedNumeral,
@@ -40,7 +40,7 @@ from . import english_readings as readings
 ReadingSource = int | str | Reading
 Source = Expr | ReadingSource
 Result = EnglishAnalysis | readings.ReadingAnalysis
-Phrases = dict[Expr, CardinalPhrase]
+Phrases = dict[Expr, Numeral]
 TwoPartStrategy = Callable[[str, Optional[str]], Iterable[str]]
 JoinStrategy = Callable[[tuple[str, ...]], Iterable[str]]
 
@@ -304,7 +304,7 @@ class Writer:
         return prepare(value, choices, preference)
 
     def lexicalise(self, i: int, *,
-                   vocabulary_item_choice_function: Optional[generation.ChooseUnit] = None) -> CardinalPhrase:
+                   vocabulary_item_choice_function: Optional[generation.ChooseUnit] = None) -> Numeral:
         """Select a lexical tree using this writer's scale and optional initial unit."""
         i = index(i)
         magnitude = abs(i)

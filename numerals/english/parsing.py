@@ -23,9 +23,9 @@ from .lexicon import (
 from .realisation import ordinal_form, render
 from .scales import SCALE
 from .syntax import (
-    Cardinal,
     HalfPhrase,
     NegativePhrase,
+    Numeral,
     NumeralPhrase,
     PostposedHalfPhrase,
     TensCompound,
@@ -95,7 +95,7 @@ def _magnitude(words: list[Lexeme], inverted: bool) -> UnsignedNumeral:
 
 def candidates(text: str, *, ordinal: Optional[bool] = None,
                inverted: Optional[bool] = None, fuse_score: Optional[bool] = None,
-               context: Optional[str] = None) -> Iterator[Match[Cardinal]]:
+               context: Optional[str] = None) -> Iterator[Match[Numeral]]:
     ordinals = flags(ordinal, "ordinal")
     orders = flags(inverted, "inverted")
     if ordinal and inverted:

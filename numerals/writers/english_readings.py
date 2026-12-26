@@ -21,8 +21,8 @@ from ..english.lexicon import (
 from ..english.realisation import lexeme_count, syllable_count
 from ..english.scales import SCALE, Scale, ShortScale
 from ..english.syntax import (
-    Cardinal,
     LexicalTree,
+    Numeral,
     SequencePhrase,
 )
 from ..expressions import (
@@ -130,7 +130,7 @@ def alternatives(ordinary: Expr) -> Iterator[Expr]:
 
 def analyses(n: int, *, scale: type[Scale] = ShortScale, marker: Lexeme = NEGATIVE,
              divide: Divide = divmod, choose: ChooseUnit = largest_unit,
-             context: str = "number") -> Iterator[tuple[Cardinal, Expr]]:
+             context: str = "number") -> Iterator[tuple[Numeral, Expr]]:
     """Project each generated phrase for callers that inspect or rank arithmetic."""
     for phrase in _candidates(n, scale, marker, divide, choose, context=context):
         yield phrase, interpret(phrase, scale=scale)

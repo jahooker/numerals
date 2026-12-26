@@ -13,7 +13,9 @@ from numerals.english import (
     Lexeme,
     LongScale,
     NegativePhrase,
+    Numeral,
     NumeralPhrase,
+    OrdinalPhrase,
     SequencePhrase,
     TensCompound,
     Writer,
@@ -22,7 +24,18 @@ from numerals.english import (
     interpret,
     realise,
 )
-from numerals.english.lexicon import ELEVEN, FIVE, HUNDRED, NIL, OH, ONE, THOUSAND, ZERO
+from numerals.english.lexicon import (
+    ELEVEN,
+    FIVE,
+    HUNDRED,
+    NIL,
+    OH,
+    ONE,
+    THOUSAND,
+    TWENTY,
+    TWO,
+    ZERO,
+)
 
 
 class Independence(unittest.TestCase):
@@ -46,9 +59,10 @@ for name in ('expressions', 'analysis', 'reading', 'generation', 'english.genera
     def test_interpretation_needs_no_spelling_or_parser(self):
         self.check_imports("""
 import sys
-from numerals.english import NumeralPhrase, denote
+from numerals.english import NumeralPhrase, OrdinalPhrase, denote
 from numerals.english.lexicon import ELEVEN, HUNDRED
 assert denote(NumeralPhrase(ELEVEN, HUNDRED)) == 1100
+assert denote(OrdinalPhrase(NumeralPhrase(ELEVEN, HUNDRED))) == 1100
 for name in ('english.realisation', 'english.generation', 'writers.english', 'parsing', 'english.parsing'):
     assert 'numerals.' + name not in sys.modules, name
 """)
@@ -61,6 +75,28 @@ for name in ('english.realisation', 'english.generation', 'writers.english', 'pa
 
 
 class Constituents(unittest.TestCase):
+    def test_ordinal_preserves_the_arithmetic_structure_of_its_base(self):
+        compound = TensCompound(TWENTY, TWO)
+        signed = NegativePhrase(NEGATIVE, NumeralPhrase(ONE, HUNDRED, compound))
+        for base, value in [(ZERO, 0), (TWO, 2), (compound, 22), (signed, -122)]:
+            with self.subTest(base=base):
+                ordinal = OrdinalPhrase(base=base)
+                self.assertIsInstance(base, Numeral)
+                self.assertIsInstance(ordinal, english.LexicalTree)
+                self.assertNotIsInstance(ordinal, Numeral)
+                self.assertEqual(ordinal.base, base)
+                self.assertEqual(interpret(ordinal), interpret(base))
+                self.assertEqual(denote(ordinal), value)
+
+    def test_ordinal_requires_an_ordinary_numeral_throughout(self):
+        dozen = NumeralPhrase.dozens(ONE)
+        half = english.HalfPhrase(THOUSAND)
+        for base in (english.SECOND, NIL, OrdinalPhrase(ONE), SequencePhrase((ONE, TWO)),
+                     dozen, english.PostposedHalfPhrase(dozen), half, NegativePhrase(MINUS, half),
+                     NumeralPhrase(dozen, THOUSAND), NumeralPhrase(ONE, THOUSAND, half)):
+            with self.subTest(base=base), self.assertRaises(ValueError):
+                OrdinalPhrase(base)
+
     def test_nil_shares_a_value_with_zero_but_has_its_own_pronunciation(self):
         self.assertNotEqual(NIL, ZERO)
         self.assertEqual(denote(NIL), 0)
@@ -148,6 +184,8 @@ class Constituents(unittest.TestCase):
         phrase = NumeralPhrase(ONE, Lexeme("billion"))
         self.assertEqual(denote(phrase), 10**9)
         self.assertEqual(denote(phrase, scale=LongScale), 10**12)
+        self.assertEqual(denote(OrdinalPhrase(phrase)), 10**9)
+        self.assertEqual(denote(OrdinalPhrase(phrase), scale=LongScale), 10**12)
         self.assertEqual(next(generate(10**12, scale=LongScale)), phrase)
         self.assertEqual(realise(phrase), "one billion")
 
