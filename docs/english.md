@@ -326,7 +326,7 @@ supplies *and*.
 1500
 >>> english.realise(hundreds)
 'fifteen hundred'
->>> english.realise(hundreds, ordinal=True)
+>>> english.realise(english.OrdinalPhrase(hundreds))
 'fifteen hundredth'
 
 ```
@@ -392,7 +392,7 @@ hyphens.
 (Lexeme(lemma='twenty'), Lexeme(lemma='one'))
 >>> english.linearise(compound, inverted=True)
 (Lexeme(lemma='one'), Lexeme(lemma='and'), Lexeme(lemma='twenty'))
->>> forms = english.inflect(lexemes, ordinal=True)
+>>> forms = english.inflect(english.OrdinalPhrase(compound))
 >>> forms[-1]
 WordForm(lexeme=Lexeme(lemma='one'), form='first')
 >>> english.orthography(forms)
@@ -420,14 +420,21 @@ True
 True
 >>> english.denote(ordinal)
 22
+>>> english.linearise(ordinal) == english.linearise(base)
+True
+>>> english.realise(base), english.realise(ordinal)
+('twenty-two', 'twenty-second')
 
 ```
+
+Both phrases linearise to *twenty* followed by *two*. That sequence alone
+doesn't tell us whether to write *two* or *second*. So `inflect` takes
+the phrase, linearises it and uses the outer `OrdinalPhrase` to select
+the ordinal form of the final lexeme.
 
 The base can include a sign.
 The grammar excludes halves, counting groups such as *a dozen*,
 digit sequences and other ordinal phrases.
-For now, construct ordinal phrases directly for interpretation.
-To spell an ordinal, use `english.realise(base, ordinal=True)`.
 
 ### Irregular ordinals
 

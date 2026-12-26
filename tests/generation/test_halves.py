@@ -103,7 +103,7 @@ class Halving(unittest.TestCase):
         self.assertEqual(english.lexicalise(grouped), result.lexical_tree)
         self.assertEqual(spell(6, "en", ordinal=True), "sixth")
         with self.assertRaises(ValueError):
-            realise(result.lexical_tree, ordinal=True)
+            english.OrdinalPhrase(result.lexical_tree)
 
     def test_two_phrases_for_one_and_a_half_dozen(self):
         ordinary, postposed, mixed = english.generate(18, context="things")

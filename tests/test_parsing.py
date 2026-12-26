@@ -54,9 +54,10 @@ assert 'numerals.japanese.parsing' not in sys.modules
                 for options in ({}, {"ordinal": True}, {"inverted": True}):
                     if isinstance(phrase, english.HalfPhrase) and options.get("ordinal"):
                         with self.assertRaises(ValueError):
-                            english.realise(phrase, **options)
+                            english.OrdinalPhrase(phrase)
                         continue
-                    text = english.realise(phrase, **options)
+                    reading = english.OrdinalPhrase(phrase) if options.get("ordinal") else phrase
+                    text = english.realise(reading, inverted=options.get("inverted", False))
                     result, = parse_all(text, "en", **options)
                     self.assertEqual(result.lexical_tree, phrase)
                     self.assertEqual(result.tree, english.interpret(phrase))

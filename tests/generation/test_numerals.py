@@ -242,12 +242,14 @@ class EnglishLexicalisation(unittest.TestCase):
     def test_inflection_precedes_orthography(self):
         tree = english.lexicalise(compose(21_021, EN))
         lexemes = english.linearise(tree)
-        forms = english.inflect(lexemes, ordinal=True)
+        ordinal = english.OrdinalPhrase(tree)
+        self.assertEqual(english.linearise(ordinal), lexemes)
+        forms = english.inflect(ordinal)
         self.assertEqual(tuple(w.lexeme for w in forms), lexemes)
         self.assertEqual(tuple(w.form for w in forms),
                          ("twenty", "one", "thousand", "and", "twenty", "first"))
         self.assertEqual(english.orthography(forms), "twenty-one thousand and twenty-first")
-        self.assertEqual(english.orthography(english.inflect(lexemes)),
+        self.assertEqual(english.orthography(english.inflect(tree)),
                          "twenty-one thousand and twenty-one")
 
 

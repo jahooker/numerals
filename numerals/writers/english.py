@@ -17,6 +17,7 @@ from ..english.syntax import (
     LexicalTree,
     NegativePhrase,
     Numeral,
+    OrdinalPhrase,
     PostposedHalfPhrase,
     SequencePhrase,
     UnsignedNumeral,
@@ -167,16 +168,15 @@ class Writer:
     def spell(self, source: Source, *, ordinal: bool = False, context: Optional[str] = None) -> str:
         """Write one numeral, choosing its grammatical use at the point of utterance."""
         if type(source) is int and context in (None, "number") and self.preference is None:
-            return self.realise(self.lexicalise(source), ordinal=ordinal)
+            if not isinstance(ordinal, bool):
+                raise TypeError("ordinal must be a boolean")
+            base = self.lexicalise(source)
+            return self.realise(OrdinalPhrase(base) if ordinal else base)
         return self.analyse(source, ordinal=ordinal, context=context).text
 
-    def realise(self, phrase: LexicalTree, *, ordinal: bool = False) -> str:
+    def realise(self, phrase: LexicalTree) -> str:
         """Apply this writer's formatting to an already selected phrase."""
-        if not isinstance(ordinal, bool):
-            raise TypeError("ordinal must be a boolean")
-        if ordinal and (self.inverted or isinstance(phrase, SequencePhrase)):
-            raise ValueError("ordinal requires an ordinary English numeral")
-        return " ".join(self._realise(part, ordinal=ordinal)[1] for part in realisation.segments(phrase))
+        return " ".join(self._realise(part)[1] for part in realisation.segments(phrase))
 
     def analyse(self, source: Source, *, ordinal: bool = False, context: Optional[str] = None) -> Result:
         """Choose once, retaining the selected tree and its written realisation."""
@@ -196,23 +196,24 @@ class Writer:
         phrases: Phrases = {}
         tree = self._choose(source, phrases, context=context, allow_halves=not ordinal)
         phrase = phrases[tree]
-        lexemes, text, changes = self._realise(phrase, ordinal=ordinal)
+        lexemes, text, changes = self._realise(OrdinalPhrase(phrase) if ordinal else phrase)
         return EnglishAnalysis(tree, lexemes, text, changes, lexical_tree=phrase)
 
-    def _realise(self, phrase: LexicalTree, *, ordinal: bool = False,
+    def _realise(self, phrase: LexicalTree, *,
                  omit_initial_one: bool = False) -> tuple[tuple[str, ...], str, tuple[str, ...]]:
         """Linearise a single phrase, keeping punctuation local to that phrase."""
+        if self.inverted and isinstance(phrase, OrdinalPhrase):
+            raise ValueError("inverted order is supported for cardinals only")
         inverted = self.two_part_strategy is Writer.tens_last
         lexemes, text, changes = realisation.render(
-            phrase, inverted=inverted, ordinal=ordinal, omit_initial_one=omit_initial_one,
+            phrase, inverted=inverted, omit_initial_one=omit_initial_one,
             fuse_score=self.fuse_score)
+        base = phrase.base if isinstance(phrase, OrdinalPhrase) else phrase
         if self._grouped:
             parts = tuple(self._parts(phrase, omit_initial_one=omit_initial_one))
-            if ordinal:
-                parts = (*parts[:-1], realisation.ordinal_form(parts[-1], zero="zeroeth"))
             formatted = ' '.join(self.join_strategy(parts))
-        elif isinstance(phrase, NegativePhrase) and self.negative_strategy not in (negative, minus):
-            formatted = self.negative_strategy(text.removeprefix(phrase.marker.lemma + " "))
+        elif isinstance(base, NegativePhrase) and self.negative_strategy not in (negative, minus):
+            formatted = self.negative_strategy(text.removeprefix(base.marker.lemma + " "))
         else:
             formatted = text
         if formatted != text:
@@ -231,7 +232,7 @@ class Writer:
             return self.spell(index(i), ordinal=True)
         phrases: Phrases = {}
         tree = self._choose(index(i), phrases, allow_halves=False)
-        return self._realise(phrases[tree], ordinal=True, omit_initial_one=True)[1]
+        return self._realise(OrdinalPhrase(phrases[tree]), omit_initial_one=True)[1]
 
     def bunched(self, i: int | str, *, start: int = 0, step: int = 1) -> str:
         ''' Read an integer or digit string in groups, preserving leading zeros.
@@ -360,7 +361,17 @@ class Writer:
             headed=headed,
             group=group,
         )
-        yield from order(tree, omit_initial_one=omit_initial_one)
+        if isinstance(tree, OrdinalPhrase):
+            # Inflect the final group before a sign strategy can wrap it in punctuation.
+            base = tree.base
+            if isinstance(base, NegativePhrase):
+                parts = order(base.complement)
+            else:
+                parts = order(base, omit_initial_one=omit_initial_one)
+            parts = (*parts[:-1], realisation.ordinal_form(parts[-1], zero="zeroeth"))
+            yield from signed(base.marker, parts) if isinstance(base, NegativePhrase) else parts
+        else:
+            yield from order(tree, omit_initial_one=omit_initial_one)
 
     def write_digit(self, digit: str) -> str:
         return self.digit_names[digit]

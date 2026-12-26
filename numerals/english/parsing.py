@@ -27,6 +27,7 @@ from .syntax import (
     NegativePhrase,
     Numeral,
     NumeralPhrase,
+    OrdinalPhrase,
     PostposedHalfPhrase,
     TensCompound,
     UnsignedNumeral,
@@ -138,7 +139,8 @@ def candidates(text: str, *, ordinal: Optional[bool] = None,
             phrase = _magnitude(tokens, order)
             if negative:
                 phrase = NegativePhrase(NEGATIVE, phrase)
-            lemmas, surface, changes = render(phrase, ordinal=is_ordinal, inverted=order, fuse_score=fuse_score)
+            reading = OrdinalPhrase(phrase) if is_ordinal else phrase
+            lemmas, surface, changes = render(reading, inverted=order, fuse_score=fuse_score)
         except ValueError:
             continue
         if surface == text:

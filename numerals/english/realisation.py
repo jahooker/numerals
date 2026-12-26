@@ -6,14 +6,12 @@ from typing import Generic, Optional, TypeVar
 
 from .lexicon import (
     AND,
-    COUNTING_HEADS,
     DIGIT_WORDS,
     HALF,
     IRREGULAR_ORDINALS,
     ONE,
     PLURALS,
     SCORE,
-    STANDALONE_WORDS,
     TENS_WORDS,
     A,
     Lexeme,
@@ -24,6 +22,7 @@ from .syntax import (
     LexicalTree,
     NegativePhrase,
     NumeralPhrase,
+    OrdinalPhrase,
     PostposedHalfPhrase,
     SequencePhrase,
     TensCompound,
@@ -45,6 +44,8 @@ class Lineariser(Generic[T]):
 
     def __call__(self, tree: LexicalTree, *, omit_initial_one: bool = False) -> tuple[T, ...]:
         match tree:
+            case OrdinalPhrase(base):
+                return self(base, omit_initial_one=omit_initial_one)
             case Lexeme() if tree in TENS_WORDS:
                 return self.compound(tree, None)
             case Lexeme():
@@ -153,13 +154,13 @@ def head_form(head: Lexeme, pre_head: tuple[str, ...]) -> str:
     return PLURALS.get(head, head.lemma)
 
 
-def inflect(lexemes: tuple[Lexeme, ...], *, ordinal: bool = False) -> tuple[WordForm, ...]:
-    """Apply ordinal or plural inflection to the final lexeme."""
+def inflect(phrase: LexicalTree, *, inverted: bool = False,
+            omit_initial_one: bool = False) -> tuple[WordForm, ...]:
+    """Linearise the phrase and inflect its final lexeme, retaining the underlying lexeme."""
+    lexemes = linearise(phrase, inverted=inverted, omit_initial_one=omit_initial_one)
     forms = [WordForm(item, item.lemma) for item in lexemes]
-    if ordinal:
+    if isinstance(phrase, OrdinalPhrase):
         last = lexemes[-1]
-        if any(head in lexemes for head in COUNTING_HEADS) or last in STANDALONE_WORDS or HALF in lexemes:
-            raise ValueError("ordinal requires an ordinary English numeral")
         forms[-1] = WordForm(last, ordinal_form(last))
     elif lexemes and lexemes[-1] in PLURALS:
         last = lexemes[-1]
@@ -196,27 +197,26 @@ def segments(tree: LexicalTree) -> Iterator[LexicalTree]:
         yield tree
 
 
-def render(phrase: LexicalTree, *, inverted: bool = False, ordinal: bool = False,
+def render(phrase: LexicalTree, *, inverted: bool = False,
            omit_initial_one: bool = False, fuse_score: bool = False) -> tuple[tuple[str, ...], str, tuple[str, ...]]:
     """Keep the lemmas and inflection of one segment alongside the written form."""
-    lexemes = linearise(phrase, inverted=inverted, omit_initial_one=omit_initial_one)
-    words = inflect(lexemes, ordinal=ordinal)
+    words = inflect(phrase, inverted=inverted, omit_initial_one=omit_initial_one)
     changes = ()
-    if words and (ordinal or words[-1].form != words[-1].lexeme.lemma):
+    if words and words[-1].form != words[-1].lexeme.lemma:
         last = words[-1]
-        rule = "ordinal" if ordinal else "plural"
+        rule = "ordinal" if isinstance(phrase, OrdinalPhrase) else "plural"
         changes = (f"{last.lexeme.lemma} → {last.form} ({rule})",)
-    return tuple(word.lemma for word in lexemes), orthography(words, fuse_score=fuse_score), changes
+    lemmas = tuple(word.lexeme.lemma for word in words)
+    return lemmas, orthography(words, fuse_score=fuse_score), changes
 
 
-def realise(phrase: LexicalTree, *, inverted: bool = False, ordinal: bool = False,
-            fuse_score: bool = False) -> str:
+def realise(phrase: LexicalTree, *, inverted: bool = False, fuse_score: bool = False) -> str:
     """Write a phrase directly, without computing or selecting a denotation."""
-    if not isinstance(ordinal, bool) or not isinstance(inverted, bool):
-        raise TypeError("ordinal and inverted must be booleans")
-    if ordinal and (inverted or isinstance(phrase, SequencePhrase)):
-        raise ValueError("ordinal requires an ordinary English numeral")
+    if not isinstance(inverted, bool):
+        raise TypeError("inverted must be a boolean")
+    if inverted and isinstance(phrase, OrdinalPhrase):
+        raise ValueError("inverted order is supported for cardinals only")
     return " ".join(
-        render(part, inverted=inverted, ordinal=ordinal, fuse_score=fuse_score)[1]
+        render(part, inverted=inverted, fuse_score=fuse_score)[1]
         for part in segments(phrase)
     )

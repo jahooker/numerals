@@ -70,9 +70,18 @@ class SharedEnglishGrammar(unittest.TestCase):
         self.assertEqual(english.ordinal_form(english.Lexeme("stone")), "stoneth")
         self.assertEqual(english.ordinal_form("twentytwo"), "twentysecond")
         phrase = self.writer.lexicalise(22)
-        forms = english.inflect(english.linearise(phrase), ordinal=True)
+        ordinal = english.OrdinalPhrase(phrase)
+        self.assertEqual(english.linearise(ordinal), (english.Lexeme("twenty"), english.TWO))
+        self.assertEqual(english.lexeme_count(ordinal), 2)
+        forms = english.inflect(ordinal)
         self.assertEqual(forms[-1], english.WordForm(english.TWO, "second"))
         self.assertEqual(english.orthography(forms), "twenty-second")
+
+    def test_writer_formats_the_sign_after_ordinal_inflection(self):
+        ordinal = english.OrdinalPhrase(self.writer.lexicalise(-22))
+        for join in (None, asyndeton):
+            writer = Writer(join_strategy=join, negative_strategy=lambda text: f"({text})")
+            self.assertEqual(writer.realise(ordinal), "(twenty-second)")
 
     def test_ordinal_endings_survive_custom_joining(self):
         writer = Writer(two_part_strategy=partial(Writer.tens_first, linker="::"),

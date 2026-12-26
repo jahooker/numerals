@@ -111,7 +111,7 @@ class Constituents(unittest.TestCase):
         with self.assertRaises(ValueError):
             NumeralPhrase(ONE, NIL)
         with self.assertRaises(ValueError):
-            realise(NIL, ordinal=True)
+            OrdinalPhrase(NIL)
 
     def test_myriad_inflects_without_changing_the_lexeme(self):
         writer = Writer(preference=english.prefer_myriad, two_part_strategy=Writer.tens_first)
@@ -122,7 +122,7 @@ class Constituents(unittest.TestCase):
         self.assertEqual(english.syllable_count(result.lexical_tree), 4)
         self.assertEqual(realise(result.lexical_tree), result.text)
         with self.assertRaises(ValueError):
-            realise(result.lexical_tree, ordinal=True)
+            OrdinalPhrase(result.lexical_tree)
 
     def test_score_takes_a_cardinal_remainder_with_and(self):
         phrase = NumeralPhrase(english.A, english.SCORE, ELEVEN)
@@ -130,7 +130,7 @@ class Constituents(unittest.TestCase):
         self.assertEqual(english.linearise(phrase), (english.A, english.SCORE, english.AND, ELEVEN))
         self.assertEqual(Writer(join_strategy=english.asyndeton).realise(phrase), "a score and eleven")
         with self.assertRaises(ValueError):
-            realise(phrase, ordinal=True)
+            OrdinalPhrase(phrase)
         for post_head in (ZERO, Lexeme("twenty"), NumeralPhrase(ONE, HUNDRED)):
             with self.assertRaises(ValueError):
                 NumeralPhrase(english.A, english.SCORE, post_head)
@@ -146,7 +146,7 @@ class Constituents(unittest.TestCase):
         with self.assertRaises(ValueError):
             NumeralPhrase(english.A, english.GROSS, ONE)
         with self.assertRaises(ValueError):
-            realise(article, ordinal=True)
+            OrdinalPhrase(article)
 
     def test_a_dozen_and_one_dozen_share_an_interpretation(self):
         ordinary, article, numeral = generate(12, context="things")
@@ -163,7 +163,7 @@ class Constituents(unittest.TestCase):
         with self.assertRaises(ValueError):
             NumeralPhrase(english.A, HUNDRED)
         with self.assertRaises(ValueError):
-            realise(article, ordinal=True)
+            OrdinalPhrase(article)
 
     def test_same_value_different_structures(self):
         ordinary = NumeralPhrase(ONE, THOUSAND, NumeralPhrase(FIVE, HUNDRED))
@@ -263,10 +263,14 @@ class Constituents(unittest.TestCase):
         phrase = NegativePhrase(NEGATIVE, NumeralPhrase(ONE, HUNDRED, compound))
         self.assertEqual(realise(phrase), "negative one hundred and twenty-one")
         self.assertEqual(realise(phrase, inverted=True), "negative one hundred and one and twenty")
-        self.assertEqual(realise(phrase, ordinal=True), "negative one hundred and twenty-first")
+        ordinal = OrdinalPhrase(phrase)
+        self.assertEqual(english.linearise(ordinal), english.linearise(phrase))
+        self.assertEqual(realise(ordinal), "negative one hundred and twenty-first")
         self.assertEqual(denote(phrase), -121)
         with self.assertRaises(ValueError):
-            realise(phrase, ordinal=True, inverted=True)
+            realise(ordinal, inverted=True)
+        with self.assertRaises(ValueError):
+            Writer(inverted=True).realise(ordinal)
 
     def test_sequences_keep_group_boundaries_and_have_no_cardinal_denotation(self):
         phrase = SequencePhrase((Lexeme("nineteen"), SequencePhrase((OH, ONE))))
@@ -275,7 +279,7 @@ class Constituents(unittest.TestCase):
         with self.assertRaises(ValueError):
             denote(phrase)
         with self.assertRaises(ValueError):
-            realise(phrase, ordinal=True)
+            OrdinalPhrase(phrase)
 
     def test_structural_and_semantic_errors_are_separate(self):
         with self.assertRaises(ValueError):
