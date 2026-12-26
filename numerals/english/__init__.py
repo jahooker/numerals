@@ -3,27 +3,15 @@
 from importlib import import_module
 from typing import TYPE_CHECKING
 
-from .lexicon import (
-    AND,
-    DIGIT_NAMES,
-    DIGITS,
-    DOZEN,
-    FIRST,
-    GROSS,
-    HALF,
+from .lexicon import ( # isort: skip
+    DIGITS, DIGIT_NAMES,
+    AND, A, HALF,
     IRREGULAR_ORDINALS,
-    MINUS,
-    MYRIAD,
-    NEGATIVE,
-    ONE,
-    SCORE,
-    SECOND,
-    TEENS,
-    TENS,
-    THIRD,
-    THREE,
-    TWO,
-    A,
+    MINUS, NEGATIVE,
+    ONE, TWO, THREE,
+    FIRST, SECOND, THIRD,
+    TEENS, TENS,
+    DOZEN, SCORE, GROSS, MYRIAD,
     Lexeme,
 )
 
