@@ -105,9 +105,21 @@ def lexeme_count(phrase: LexicalTree, *, inverted: bool = False) -> int:
 
 def syllable_count(phrase: LexicalTree, *, inverted: bool = False,
                    overrides: Optional[Mapping[str, int]] = None) -> int:
-    """Count citation-form syllables, with optional counts keyed by lemma."""
+    """Count citation-form syllables, allowing overrides by lemma or ordinal form."""
     words = linearise(phrase, inverted=inverted)
-    return sum(syllables(word, overrides) for word in words)
+    if not isinstance(phrase, OrdinalPhrase):
+        return sum(syllables(word, overrides) for word in words)
+
+    *prefix, last = words
+    count = sum(syllables(word, overrides) for word in prefix)
+    if last in IRREGULAR_ORDINALS:
+        return count + syllables(IRREGULAR_ORDINALS[last], overrides)
+
+    if overrides and (form := ordinal_form(last)) in overrides:
+        return count + syllables(Lexeme(form), overrides)
+
+    # Twentieth has one more syllable than twenty. Fourth has as many as four.
+    return count + syllables(last, overrides) + int(last in TENS_WORDS)
 
 
 _ORDINAL_ENDINGS = (

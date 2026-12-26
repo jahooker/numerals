@@ -448,10 +448,26 @@ so that orthography can recognise the tens compound and supply the hyphen.
 True
 >>> english.syllable_count(english.TWO), english.syllable_count(english.SECOND)
 (1, 2)
+>>> english.syllable_count(base), english.syllable_count(ordinal)
+(3, 4)
 >>> english.ordinal_form(english.TWO)
 'second'
 >>> english.spell(22, ordinal=True)
 'twenty-second'
+
+```
+
+For regular ordinals, the count changes only when the final word is a
+multiple of ten from *twenty* to *ninety*. We count three syllables in
+*twentieth* and two in *twenty*. To specify a different pronunciation,
+use the ordinal form as the key.
+
+```pycon
+>>> twentieth = english.OrdinalPhrase(Lexeme("twenty"))
+>>> english.syllable_count(twentieth)
+3
+>>> english.syllable_count(twentieth, overrides={"twentieth": 2})
+2
 
 ```
 

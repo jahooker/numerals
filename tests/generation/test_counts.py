@@ -19,6 +19,24 @@ from numerals.english import lexicon
 
 
 class Counts(unittest.TestCase):
+    def test_ordinal_inflection_affects_only_the_final_word(self):
+        for n, expected in [(2, 2), (4, 1), (20, 3), (21, 3), (22, 4), (70, 4),
+                            (200, 3), (-122, 11)]:
+            with self.subTest(n=n):
+                base = next(english.generate(n))
+                ordinal = english.OrdinalPhrase(base)
+                self.assertEqual(syllable_count(ordinal, "en"), expected)
+                self.assertEqual(lexeme_count(ordinal, "en"), lexeme_count(base, "en"))
+
+    def test_ordinal_pronunciation_overrides(self):
+        compound = english.OrdinalPhrase(next(english.generate(22)))
+        self.assertEqual(english.syllable_count(compound, overrides={"second": 1}), 3)
+        self.assertEqual(english.syllable_count(compound, overrides={"two": 2}), 4)
+        twentieth = english.OrdinalPhrase(lexicon.TWENTY)
+        self.assertEqual(english.syllable_count(twentieth, overrides={"twentieth": 2}), 2)
+        with self.assertRaisesRegex(ValueError, "positive integer"):
+            english.syllable_count(twentieth, overrides={"twentieth": 0})
+
     def test_hundreds(self):
         brief = prefer_fewest_syllables("en")
         for n, counts, winner in [
