@@ -4,7 +4,6 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Generic, Optional, TypeVar
 
-from .clitics import Ordinal
 from .lexicon import (
     AND,
     COUNTING_HEADS,
@@ -109,8 +108,27 @@ def syllable_count(phrase: LexicalTree, *, inverted: bool = False,
     return sum(syllables(word, overrides) for word in words)
 
 
+# Match irregular words before shorter spelling rules: "one" ends in "ne", "two" in "o".
+_ORDINAL_ENDINGS = (
+    ("one", "first"),
+    ("two", "second"),
+    ("three", "third"),
+    ("ve", "fth"),    # five, twelve
+    ("ne", "nth"),    # nine
+    ("ght", "ghth"),  # eight, nought
+    ("y", "ieth"),    # twenty
+    ("o", "oeth"),    # a group ending in zero
+)
+
+
 def ordinal_form(lemma: str, *, zero: str = "zeroth") -> str:
-    return zero if lemma == "zero" else ((lemma,) + Ordinal())[0]
+    """Inflect a single lemma or the end of a writer group, preserving its joins."""
+    if lemma == "zero":
+        return zero
+    for ending, replacement in _ORDINAL_ENDINGS:
+        if lemma.endswith(ending):
+            return lemma.removesuffix(ending) + replacement
+    return lemma + "th"
 
 
 @dataclass(frozen=True)
