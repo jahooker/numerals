@@ -4,20 +4,21 @@ from collections.abc import Iterator, Mapping
 from typing import Optional
 
 from .._validation import check_magnitude
-from .lexicon import CARDINALS, MIL, MINUS, Lexeme
+from .lexicon import CARDINALS, MIL, MINUS, NEGATIVE_MARKERS, Lexeme
 from .scales import MILLARDO, Scale, inventory
 from .syntax import (
     LexicalTree,
-    NegativePhrase,
     NumeralPhrase,
     TensCompound,
     UnsignedNumeral,
+    with_marker,
 )
 
 
 def generate(n: int, *, scale: type[Scale] | Mapping[int, Lexeme] = Scale,
-             millardo: Optional[bool] = None, negative: Lexeme = MINUS) -> Iterator[LexicalTree]:
-    """Offer mil millones first and millardo only if the scale includes it."""
+             millardo: Optional[bool] = None, negative: Lexeme = MINUS,
+             marker: Optional[Lexeme] = None, preposed: bool = False) -> Iterator[LexicalTree]:
+    """An explicit marker overrides the negative preference. Only adjectives can move."""
     heads = inventory(scale)
     if millardo is not None and not isinstance(millardo, bool):
         raise TypeError("millardo must be a boolean")
@@ -26,6 +27,12 @@ def generate(n: int, *, scale: type[Scale] | Mapping[int, Lexeme] = Scale,
     units = sorted((u for u in heads if u >= 1000), reverse=True)
     ordinary = [u for u in units if u != MILLARDO]
     check_magnitude(n, max(ordinary) * 10**6)
+    if marker is None and n < 0:
+        marker = negative
+    if (marker in NEGATIVE_MARKERS) != (n < 0):
+        raise ValueError("marker disagrees with the number")
+    if not isinstance(preposed, bool):
+        raise TypeError("preposed must be a boolean")
 
     def build(value: int, available: list[int]) -> UnsignedNumeral:
         if value in CARDINALS:
@@ -44,7 +51,7 @@ def generate(n: int, *, scale: type[Scale] | Mapping[int, Lexeme] = Scale,
 
     def signed(available: list[int]) -> LexicalTree:
         phrase = build(abs(n), available)
-        return NegativePhrase(negative, phrase) if n < 0 else phrase
+        return with_marker(marker, phrase, preposed=preposed)
 
     first = signed(units if millardo else ordinary)
     yield first

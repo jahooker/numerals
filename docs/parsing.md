@@ -241,8 +241,14 @@ Input is lowercased, normalised to Unicode NFC and stripped of excess whitespace
 The parser recognises complete arithmetic numerals. It does not extract
 numbers from running prose. Sequential readings such as *nineteen oh one*
 belong to [generation from digit strings](english.md#read-english-digit-strings-and-years).
-The Spanish parser accepts both initial *menos* and a final *negativo* or
-*negativa*.
+English and Spanish recognition distinguish `SignPhrase` (*minus two*, *menos dos*)
+from `ModifiedNumeral` (*negative two*, *dos negativo*).
+Spanish also accepts *negativo dos* for a standalone number.
+The recovered adjective position survives realisation.
+The [Spanish examples](spanish-linguistic-structure.md) cover agreement and explicit positives.
+Both grammars exclude signed zero and multiple markers, including *menos negativo dos*.
+Reading a unary operator applied to an already signed number would require
+an expression grammar beyond this integer converter.
 
 The [parsing tests](../tests/test_parsing.py) cover alternative decompositions,
 invalid expressions, ambiguity and round trips. For a supported analysis

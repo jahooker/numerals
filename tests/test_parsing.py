@@ -219,9 +219,12 @@ assert 'numerals.japanese.parsing' not in sys.modules
 
     def test_english_signs_apply_to_the_whole_numeral(self):
         base, = recognise("twenty-two", "en")
-        for marker in (english.POSITIVE, english.PLUS, english.NEGATIVE, english.MINUS):
+        for marker, constructor in ((english.POSITIVE, english.ModifiedNumeral),
+                                    (english.PLUS, english.SignPhrase),
+                                    (english.NEGATIVE, english.ModifiedNumeral),
+                                    (english.MINUS, english.SignPhrase)):
             with self.subTest(marker=marker):
-                signed = english.SignedPhrase(marker, base)
+                signed = constructor(marker, base)
                 tree = compose(22, EN)
                 if marker in (english.NEGATIVE, english.MINUS):
                     tree = Neg(tree)

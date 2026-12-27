@@ -2,10 +2,21 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
-from .lexicon import CARDINALS, HUNDREDS, MIL, MINUS, NEGATIVO, ONE, ZERO, Lexeme
+from .lexicon import (
+    AND,
+    CARDINALS,
+    HUNDREDS,
+    MIL,
+    ONE,
+    SIGN_ADJECTIVES,
+    SIGN_MARKERS,
+    SIGNS,
+    ZERO,
+    Lexeme,
+)
 
 _TENS = {CARDINALS[n] for n in range(30, 100, 10)}
 _UNITS = {CARDINALS[n] for n in range(1, 10)}
@@ -32,6 +43,11 @@ class NumeralPhrase:
     post_head: Optional[UnsignedNumeral] = None
 
     def __post_init__(self):
+        if not isinstance(self.head, Lexeme) or self.head in SIGN_MARKERS or self.head == AND:
+            raise ValueError("expected a numeral head")
+        for part in (self.pre_head, self.post_head):
+            if part is not None:
+                _require_nonzero(part)
         if self.head in HUNDREDS:
             if self.pre_head is not None or self.post_head is None:
                 raise ValueError("a lexical hundred takes only a post-head dependent")
@@ -42,21 +58,54 @@ class NumeralPhrase:
                 raise ValueError("mil omits uno")
         elif self.head in CARDINALS.values() or self.pre_head is None:
             raise ValueError("expected a scale noun with a pre-head dependent")
-        if self.pre_head == ZERO or self.post_head == ZERO:
-            raise ValueError("zero can only stand alone")
 
 
 UnsignedNumeral = Lexeme | TensCompound | NumeralPhrase
 
 
+def _require_nonzero(part: UnsignedNumeral) -> None:
+    if isinstance(part, (TensCompound, NumeralPhrase)):
+        return
+    if part == ZERO or part not in CARDINALS.values():
+        raise ValueError("expected a nonzero unsigned numeral")
+
+
 @dataclass(frozen=True)
-class NegativePhrase:
-    marker: Lexeme
+class SignPhrase:
+    """The sign is the head and takes the whole magnitude as its complement."""
+
+    head: Lexeme
     complement: UnsignedNumeral
 
     def __post_init__(self):
-        if self.marker not in (MINUS, NEGATIVO) or self.complement == ZERO:
-            raise ValueError("expected a negative marker and a nonzero numeral")
+        if self.head not in SIGNS:
+            raise ValueError("expected más or menos")
+        _require_nonzero(self.complement)
 
 
-LexicalTree = UnsignedNumeral | NegativePhrase
+@dataclass(frozen=True)
+class ModifiedNumeral:
+    """A polarity adjective modifies the whole numeral, which is the head."""
+
+    adjective: Lexeme
+    head: UnsignedNumeral
+    preposed: bool = field(default=False, kw_only=True)
+
+    def __post_init__(self):
+        if self.adjective not in SIGN_ADJECTIVES:
+            raise ValueError("expected positivo or negativo")
+        if not isinstance(self.preposed, bool):
+            raise TypeError("preposed must be a boolean")
+        _require_nonzero(self.head)
+
+
+LexicalTree = UnsignedNumeral | SignPhrase | ModifiedNumeral
+
+
+def with_marker(marker: Optional[Lexeme], magnitude: UnsignedNumeral, *, preposed: bool = False) -> LexicalTree:
+    """Only an adjective has a choice of position relative to the numeral."""
+    if marker in SIGN_ADJECTIVES:
+        return ModifiedNumeral(marker, magnitude, preposed=preposed)
+    if preposed:
+        raise ValueError("only an adjective can be preposed")
+    return magnitude if marker is None else SignPhrase(marker, magnitude)

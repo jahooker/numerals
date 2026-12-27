@@ -7,7 +7,7 @@ from typing import Optional
 
 # Count each word in isolation, treating e.g. vein-tiu-no as three syllables.
 _SYLLABLES = {
-    1: "un dos tres seis diez cien mil y",
+    1: "un dos tres seis diez cien mil y más",
     2: ("cero uno una cuatro cinco siete ocho nueve once doce trece quince veinte veintiún "
         "treinta ciento menos millón billón trillón"),
     3: ("catorce dieciséis dieciocho veintiuno veintiuna veintidós veintitrés veintiséis veintiocho "
@@ -15,7 +15,7 @@ _SYLLABLES = {
         "seiscientos millardo millardos cuatrillón quintillón sextillón septillón octillón "
         "nonillón decillón"),
     4: ("diecisiete diecinueve veinticuatro veinticinco veintisiete veintinueve cuatrocientos "
-        "setecientos ochocientos novecientos negativo negativa undecillón duodecillón"),
+        "setecientos ochocientos novecientos positivo positiva negativo negativa undecillón duodecillón"),
 }
 _COUNTS = {word: n for n, words in _SYLLABLES.items() for word in words.split()}
 
@@ -123,8 +123,14 @@ class Lexeme:
     plural_form: Optional[str] = field(default=None, repr=False, compare=False)
 
 
+PLUS = Lexeme("más")
 MINUS = Lexeme("menos")
+POSITIVO = Lexeme("positivo")
 NEGATIVO = Lexeme("negativo")
+SIGNS = (PLUS, MINUS)
+SIGN_ADJECTIVES = (POSITIVO, NEGATIVO)
+SIGN_MARKERS = (*SIGNS, *SIGN_ADJECTIVES)
+NEGATIVE_MARKERS = (MINUS, NEGATIVO)
 AND = Lexeme("y")
 GENDERS = ("standalone", "masculine", "feminine")
 

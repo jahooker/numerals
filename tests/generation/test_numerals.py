@@ -203,7 +203,7 @@ class EnglishLexicalisation(unittest.TestCase):
 
     def test_phrase_structure_and_sign(self):
         lex = english.Lexeme
-        expected = english.SignedPhrase(
+        expected = english.ModifiedNumeral(
             lex("negative"),
             english.NumeralPhrase(
                 pre_head=lex("one"),
@@ -298,7 +298,7 @@ class SpanishLexicalisation(unittest.TestCase):
 
     def test_bare_mil_and_lexical_hundreds(self):
         lex = spanish.Lexeme
-        expected = spanish.NegativePhrase(
+        expected = spanish.SignPhrase(
             lex("menos"),
             spanish.NumeralPhrase(
                 pre_head=None,

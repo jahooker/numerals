@@ -14,7 +14,8 @@ from .lexicon import (
     ONE,
     SCORE,
     SCORE_REMAINDERS,
-    SIGN_MARKERS,
+    SIGN_ADJECTIVES,
+    SIGNS,
     TENS_WORDS,
     ZERO,
     A,
@@ -110,19 +111,41 @@ def _require_positive(part: UnsignedNumeral) -> None:
 
 
 @dataclass(frozen=True)
-class SignedPhrase:
-    """An explicit sign applies to the whole nonzero unsigned numeral."""
+class SignPhrase:
+    """The sign is the head and takes the whole magnitude as its complement."""
 
-    marker: Lexeme
+    head: Lexeme
     complement: UnsignedNumeral
 
     def __post_init__(self):
-        if self.marker not in SIGN_MARKERS:
-            raise ValueError("expected a sign marker")
+        if self.head not in SIGNS:
+            raise ValueError("expected plus or minus")
         _require_positive(self.complement)
 
 
-Numeral = UnsignedNumeral | SignedPhrase
+@dataclass(frozen=True)
+class ModifiedNumeral:
+    """A polarity adjective modifies the whole numeral, which is the head."""
+
+    adjective: Lexeme
+    head: UnsignedNumeral
+
+    def __post_init__(self):
+        if self.adjective not in SIGN_ADJECTIVES:
+            raise ValueError("expected positive or negative")
+        _require_positive(self.head)
+
+
+Numeral = UnsignedNumeral | SignPhrase | ModifiedNumeral
+
+
+def with_marker(marker: Optional[Lexeme], magnitude: UnsignedNumeral) -> Numeral:
+    """Use the same lexical distinction in generation and recognition."""
+    if marker is None:
+        return magnitude
+    if marker in SIGN_ADJECTIVES:
+        return ModifiedNumeral(marker, magnitude)
+    return SignPhrase(marker, magnitude)
 
 
 def is_ordinal_base(phrase: Numeral) -> bool:
@@ -132,8 +155,8 @@ def is_ordinal_base(phrase: Numeral) -> bool:
             return phrase in CARDINAL_WORDS
         case TensCompound():
             return True
-        case SignedPhrase(_, complement):
-            return is_ordinal_base(complement)
+        case SignPhrase(_, magnitude) | ModifiedNumeral(_, magnitude):
+            return is_ordinal_base(magnitude)
         case NumeralPhrase(pre_head, head, post_head):
             return (head not in COUNTING_HEADS and is_ordinal_base(pre_head)
                     and (post_head is None or is_ordinal_base(post_head)))

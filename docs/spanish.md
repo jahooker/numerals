@@ -32,6 +32,38 @@ python3 -m numerals -l es --gender feminine 21 221 21000001
 python3 -m numerals -l es --millardo 1000000000
 ```
 
+## Signs and adjectives
+
+`SignPhrase` takes *más* or *menos* as its head.
+`ModifiedNumeral` takes the numeral as its head and *positivo* or *negativo*
+as an adjective.
+These constructors replace the former Spanish `NegativePhrase`.
+
+```pycon
+>>> from numerals import recognise
+>>> two, = spanish.generate(2)
+>>> minus, = spanish.generate(-2)
+>>> minus == spanish.SignPhrase(spanish.MINUS, two)
+True
+>>> adj, = spanish.generate(-2, marker=spanish.NEGATIVO)
+>>> adj == spanish.ModifiedNumeral(spanish.NEGATIVO, two)
+True
+>>> front, = spanish.generate(-2, marker=spanish.NEGATIVO, preposed=True)
+>>> [spanish.realise(p) for p in (minus, adj, front)]
+['menos dos', 'dos negativo', 'negativo dos']
+>>> recognise("negativo dos", "es") == (front,)
+True
+>>> spanish.interpret(minus) == spanish.interpret(adj) == spanish.interpret(front)
+True
+
+```
+
+A `marker` selects the wording for a nonzero integer of the corresponding sign.
+It takes precedence over the existing `negative` preference.
+An adjective normally follows the numeral.
+Use `preposed=True` for the alternative order on standalone numbers.
+See [the worked example](spanish-linguistic-structure.md) for explicit positives and agreement.
+
 ## Gender and negative numbers
 
 The [Spanish inflection rules](../numerals/spanish/realisation.py) and

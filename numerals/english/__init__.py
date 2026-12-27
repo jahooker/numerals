@@ -68,12 +68,13 @@ if TYPE_CHECKING:
     from .syntax import (
         HalfPhrase,
         LexicalTree,
+        ModifiedNumeral,
         Numeral,
         NumeralPhrase,
         OrdinalPhrase,
         PostposedHalfPhrase,
         SequencePhrase,
-        SignedPhrase,
+        SignPhrase,
         TensCompound,
         UnsignedNumeral,
         is_ordinal_base,
@@ -97,8 +98,8 @@ _EXPORTS = {
     ".scales": ("EN", "SCALE", "LongScale", "Scale", "ShortScale",),
     "..interpretation.english": ("LEXICON", "denote", "interpret",),
     ".syntax": (
-        "HalfPhrase", "LexicalTree", "Numeral", "NumeralPhrase", "OrdinalPhrase", "PostposedHalfPhrase",
-        "SequencePhrase", "SignedPhrase", "TensCompound", "UnsignedNumeral", "is_ordinal_base",
+        "HalfPhrase", "LexicalTree", "ModifiedNumeral", "Numeral", "NumeralPhrase", "OrdinalPhrase",
+        "PostposedHalfPhrase", "SequencePhrase", "SignPhrase", "TensCompound", "UnsignedNumeral", "is_ordinal_base",
     ),
     "..writers.english": (
         "Writer", "analyse", "asyndeton", "minus", "negative", "nwise_from_back", "polysyndeton",

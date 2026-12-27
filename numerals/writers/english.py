@@ -24,11 +24,12 @@ from ..english.scales import Scale, ShortScale, check_scale
 from ..english.syntax import (
     HalfPhrase,
     LexicalTree,
+    ModifiedNumeral,
     Numeral,
     OrdinalPhrase,
     PostposedHalfPhrase,
     SequencePhrase,
-    SignedPhrase,
+    SignPhrase,
     UnsignedNumeral,
 )
 from ..expressions import Expr
@@ -55,6 +56,15 @@ TwoPartStrategy = Callable[[str, Optional[str]], Iterable[str]]
 JoinStrategy = Callable[[tuple[str, ...]], Iterable[str]]
 
 Cardinal, Ordinal = 0, 1
+
+
+def _split_marker(phrase: LexicalTree) -> tuple[Optional[Lexeme], LexicalTree]:
+    """Both English constructions put the marker first, including under an ordinal."""
+    match phrase:
+        case SignPhrase(marker, magnitude) | ModifiedNumeral(marker, magnitude):
+            return marker, magnitude
+        case _:
+            return None, phrase
 
 
 def syndeton(parts: Iterable[str], *,
@@ -218,12 +228,12 @@ class Writer:
         lexemes, text, changes = realisation.render(
             phrase, inverted=inverted, omit_initial_one=omit_initial_one,
             fuse_score=self.fuse_score)
-        base = phrase.base if isinstance(phrase, OrdinalPhrase) else phrase
+        marker, _ = _split_marker(phrase.base if isinstance(phrase, OrdinalPhrase) else phrase)
         if self._grouped:
             parts = tuple(self._parts(phrase, omit_initial_one=omit_initial_one))
             formatted = ' '.join(self.join_strategy(parts))
-        elif isinstance(base, SignedPhrase) and self._uses_custom_negative(base.marker):
-            formatted = self.negative_strategy(text.removeprefix(base.marker.lemma + " "))
+        elif marker is not None and self._uses_custom_negative(marker):
+            formatted = self.negative_strategy(text.removeprefix(marker.lemma + " "))
         else:
             formatted = text
         if formatted != text:
@@ -305,9 +315,7 @@ class Writer:
 
         def choices(n: int):
             for tree in self._choices(n, phrases, context=context):
-                phrase = phrases[tree]
-                if isinstance(phrase, SignedPhrase):
-                    phrase = phrase.complement
+                _, phrase = _split_marker(phrases[tree])
                 if allow_halves or not isinstance(phrase, (HalfPhrase, PostposedHalfPhrase)):
                     yield tree
 
@@ -376,13 +384,10 @@ class Writer:
         )
         if isinstance(tree, OrdinalPhrase):
             # Inflect the final group before a sign strategy can wrap it in punctuation.
-            base = tree.base
-            if isinstance(base, SignedPhrase):
-                parts = order(base.complement)
-            else:
-                parts = order(base, omit_initial_one=omit_initial_one)
+            marker, magnitude = _split_marker(tree.base)
+            parts = order(magnitude, omit_initial_one=omit_initial_one and marker is None)
             parts = (*parts[:-1], realisation.ordinal_form(parts[-1], zero="zeroeth"))
-            yield from signed(base.marker, parts) if isinstance(base, SignedPhrase) else parts
+            yield from signed(marker, parts) if marker is not None else parts
         else:
             yield from order(tree, omit_initial_one=omit_initial_one)
 

@@ -406,26 +406,41 @@ strings. Use `.lexical_tree` to inspect their roles before ordering.
 
 ### Signed phrases
 
-*One*, *positive one* and *plus one* all denote 1. A `SignedPhrase`
-records an explicit sign word so that we can recover the speaker's wording.
-The sign applies to the whole unsigned numeral.
+In *minus two*, *minus* heads a `SignPhrase` and *two* is its complement.
+In *negative two*, *two* heads a `ModifiedNumeral` and *negative* is its adjective.
+The same distinction applies to *plus* and *positive*.
+These constructors replace the former English `SignedPhrase`.
 
 ```pycon
->>> from numerals.english import MINUS, NEGATIVE, ONE, PLUS, POSITIVE, SignedPhrase
->>> signs = (POSITIVE, PLUS, NEGATIVE, MINUS)
->>> phrases = [SignedPhrase(marker, ONE) for marker in signs]
+>>> from numerals import recognise
+>>> from numerals.english import MINUS, NEGATIVE, ONE, PLUS, POSITIVE, ModifiedNumeral, SignPhrase
+>>> phrases = [ModifiedNumeral(POSITIVE, ONE), SignPhrase(PLUS, ONE),
+...            ModifiedNumeral(NEGATIVE, ONE), SignPhrase(MINUS, ONE)]
 >>> [english.realise(p) for p in phrases]
 ['positive one', 'plus one', 'negative one', 'minus one']
 >>> [english.denote(p) for p in phrases]
 [1, 1, -1, -1]
->>> english.interpret(phrases[0]) == english.interpret(ONE)
+>>> all(recognise(english.realise(p), "en") == (p,) for p in phrases)
 True
+>>> minus, = english.generate(-1, marker=MINUS)
+>>> minus.head == MINUS and minus.complement == ONE
+True
+>>> modified, = english.generate(-1)
+>>> modified.head == ONE and modified.adjective == NEGATIVE
+True
+>>> english.interpret(minus) == english.interpret(modified)
+True
+>>> english.realise(next(english.generate_ordinals(22, marker=PLUS)))
+'plus twenty-second'
 
 ```
 
 By default, `english.generate` leaves positive numbers unsigned and uses
-*negative* for negative numbers. The grammar requires a nonzero complement
-and allows only one sign.
+*negative* for negative numbers.
+An explicit `marker` must agree with the integer.
+The converter accepts a single marker on a nonzero magnitude.
+Counts in `context="things"` are unsigned.
+An ordinal wraps the whole construction.
 
 ### Ordinal phrases
 

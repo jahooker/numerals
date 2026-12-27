@@ -25,12 +25,13 @@ from ..english.lexicon import (
 from ..english.scales import SCALE, Scale, ShortScale, scale_heads
 from ..english.syntax import (
     HalfPhrase,
+    ModifiedNumeral,
     Numeral,
     NumeralPhrase,
     OrdinalPhrase,
     PostposedHalfPhrase,
     SequencePhrase,
-    SignedPhrase,
+    SignPhrase,
     TensCompound,
     UnsignedNumeral,
 )
@@ -86,8 +87,8 @@ def _interpret(phrase: Numeral | OrdinalPhrase, units: Mapping[Lexeme, int]) -> 
             count = Atom(1) if pre_head == A else _interpret(pre_head, units)
             product = Mul(count, _unit(head, units))
             return product if post_head is None else Add(product, _interpret(post_head, units))
-        case SignedPhrase(marker, complement):
-            magnitude = _interpret(complement, units)
+        case SignPhrase(marker, body) | ModifiedNumeral(marker, body):
+            magnitude = _interpret(body, units)
             return Neg(magnitude) if marker in NEGATIVE_MARKERS else magnitude
         case SequencePhrase():
             raise ValueError("a sequence has no single cardinal denotation")
@@ -137,7 +138,7 @@ def phrase_for_expression(tree: Expr, scale: Mapping[int, Lexeme]) -> Numeral:
         if unit is not None and unit not in scale:
             return NumeralPhrase.grouped(_magnitude(tree.left, scale), GROUP_HEADS[unit])
     if isinstance(tree, Neg):
-        return SignedPhrase(NEGATIVE, _magnitude(tree.operand, scale))
+        return ModifiedNumeral(NEGATIVE, _magnitude(tree.operand, scale))
     return _magnitude(tree, scale)
 
 

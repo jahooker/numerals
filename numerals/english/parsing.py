@@ -28,9 +28,9 @@ from .syntax import (
     NumeralPhrase,
     OrdinalPhrase,
     PostposedHalfPhrase,
-    SignedPhrase,
     TensCompound,
     UnsignedNumeral,
+    with_marker,
 )
 
 _CARDINALS = (*CARDINAL_WORDS, *SCALE.values())
@@ -138,7 +138,7 @@ def candidates(text: str, *, ordinal: Optional[bool] = None,
             continue
         try:
             magnitude = _magnitude(tokens, order)
-            base = SignedPhrase(marker, magnitude) if marker is not None else magnitude
+            base = with_marker(marker, magnitude)
             phrase = OrdinalPhrase(base) if is_ordinal else base
             lemmas, surface, changes = render(phrase, inverted=order, fuse_score=fuse_score)
         except ValueError:
