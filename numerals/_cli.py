@@ -28,4 +28,3 @@ class Arguments(argparse.Namespace):
     gender: Optional[str] = None
     millardo: bool = False
     kanji: bool = False
-    analysis: Optional[str] = None

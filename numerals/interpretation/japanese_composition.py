@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 from ..expressions import Add, Atom, Expr, Mul, Neg
@@ -11,7 +12,7 @@ from ..japanese.realisation import (
     Surface,
     generate,
     linearise,
-    realise,
+    realise_all,
 )
 from .japanese import interpret
 
@@ -94,8 +95,14 @@ class Analysis:
         return "\n".join(lines)
 
 
+def analyses(n: int, *, context: str = "number") -> Iterator[Analysis]:
+    """Enumerate lexical and phonological choices for the standalone CLI."""
+    for phrase in generate(n, context=context):
+        tree = _composition(n, phrase)
+        for surface in realise_all(phrase):
+            yield Analysis(tree, phrase, Selection(linearise(phrase), phrase.note), surface)
+
+
 def analyse(n: int, *, context: str = "number") -> Analysis:
     """Explain the chosen Japanese phrase using the standalone place notation."""
-    phrase = next(generate(n, context=context))
-    words = linearise(phrase)
-    return Analysis(_composition(n, phrase), phrase, Selection(words, phrase.note), realise(words))
+    return next(analyses(n, context=context))

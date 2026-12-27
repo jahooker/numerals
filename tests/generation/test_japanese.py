@@ -7,7 +7,7 @@ import sys
 import unittest
 from pathlib import Path
 
-from numerals.japanese import spell
+from numerals.japanese import Writer, analyse_all, spell
 from numerals.japanese.realisation import (
     LIMIT,
     CounterPhrase,
@@ -198,6 +198,25 @@ class Stages(unittest.TestCase):
         self.assertEqual(surface.changes[1].after, ("ろっ", "ぴゃく"))
         self.assertEqual(realise(words), surface)
 
+    def test_both_edges_of_the_same_unit_can_change(self):
+        result = analyse(600, context="long_objects")
+        self.assertEqual(result.kanji, "六百本")
+        self.assertEqual(tuple(w.kana for w in result.selection.words), ("ろく", "ひゃく", "ほん"))
+        self.assertEqual(result.surface.parts, ("ろっ", "ぴゃっ", "ぽん"))
+        first, second = result.surface.changes
+        self.assertEqual(first.before, ("ろく", "ひゃく"))
+        self.assertEqual(first.after, ("ろっ", "ぴゃく"))
+        self.assertEqual(second.before, ("ひゃく", "ほん"))
+        self.assertEqual(second.after, ("ひゃっ", "ぽん"))
+
+    def test_voicing_uses_the_original_neighbours(self):
+        surface = analyse(3_000, context="long_objects").surface
+        self.assertEqual(surface.parts, ("さん", "ぜん", "ぼん"))
+        first, second = surface.changes
+        self.assertEqual(first.after, ("さん", "ぜん"))
+        self.assertEqual(second.before, ("せん", "ほん"))
+        self.assertEqual(second.after, ("せん", "ぼん"))
+
     def test_negative_controls(self):
         for n in (400, 4_000, 6_000, 80, 8 * 10**8):
             self.assertEqual(analyse(n).surface.changes, (), n)
@@ -224,6 +243,15 @@ class Contexts(unittest.TestCase):
     def test_whole_words_and_productive_patterns(self):
         examples = {
             "things": {1: "ひとつ", 10: "とお"},
+            "long_objects": {
+                1: "いっぽん", 2: "にほん", 3: "さんぼん", 4: "よんほん", 5: "ごほん",
+                6: "ろっぽん", 7: "ななほん", 8: "はっぽん", 9: "きゅうほん", 10: "じゅっぽん",
+                11: "じゅういっぽん", 13: "じゅうさんぼん", 14: "じゅうよんほん",
+                20: "にじゅっぽん", 26: "にじゅうろっぽん", 100: "ひゃっぽん",
+                300: "さんびゃっぽん", 600: "ろっぴゃっぽん", 800: "はっぴゃっぽん",
+                1_000: "せんぼん", 3_000: "さんぜんぼん", 3_604: "さんぜんろっぴゃくよんほん",
+                10_000: "いちまんぼん", 10**8: "いちおくほん",
+            },
             "people": {1: "ひとり", 2: "ふたり", 11: "じゅういちにん",
                        12: "じゅうににん", 14: "じゅうよにん", 40: "よんじゅうにん"},
             "age": {1: "いっさい", 8: "はっさい", 10: "じゅっさい",
@@ -244,8 +272,34 @@ class Contexts(unittest.TestCase):
         self.assertEqual(spell(20, context="age", kanji=True), "二十歳")
         self.assertFalse(analyse(20, context="age").surface.changes)
 
+    def test_long_object_variants(self):
+        for n, expected in [
+            (6, ("ろっぽん",)), (7, ("ななほん", "しちほん")),
+            (8, ("はっぽん", "はちほん")), (10, ("じゅっぽん", "じっぽん")),
+            (100, ("ひゃっぽん", "ひゃくほん")), (17, ("じゅうななほん", "じゅうしちほん")),
+            (18, ("じゅうはっぽん", "じゅうはちほん")), (20, ("にじゅっぽん", "にじっぽん")),
+            (600, ("ろっぴゃっぽん", "ろっぴゃくほん")),
+            (608, ("ろっぴゃくはっぽん", "ろっぴゃくはちほん")),
+            (610, ("ろっぴゃくじゅっぽん", "ろっぴゃくじっぽん")),
+        ]:
+            with self.subTest(n=n):
+                results = analyse_all(n, context="long_objects")
+                self.assertEqual(tuple(a.text for a in results), expected)
+                self.assertEqual(spell(n, context="long_objects"), expected[0])
+
+    def test_lexical_and_surface_variation(self):
+        writer = Writer(kanji=True)
+        nana, shichi = writer.analyse_all(7, context="long_objects")
+        self.assertEqual((nana.lexemes[0], shichi.lexemes[0]), ("なな", "しち"))
+        short, full = writer.analyse_all(600, context="long_objects")
+        self.assertEqual(short.text, full.text)
+        self.assertEqual(short.lexical_tree, full.lexical_tree)
+        self.assertEqual(len(short.changes), 2)
+        self.assertEqual(full.changes, short.changes[:1])
+
     def test_context_limits(self):
         for context, n in [("things", 11), ("people", -1), ("age", 0),
+                           ("long_objects", 0), ("long_objects", -1),
                            ("hour", 13), ("minute", 60), ("month", 0),
                            ("month", 13), ("day", 32), ("unknown", 1)]:
             with self.assertRaises(ValueError):
@@ -274,6 +328,8 @@ class CommandLine(unittest.TestCase):
             (["-8", "0"], "まいなすはち\nれい"),
             (["--kanji", "300"], "三百"),
             (["--both", "600"], "六百  ろっぴゃく"),
+            (["--context", "long_objects", "--all", "10"], "じゅっぽん\nじっぽん"),
+            (["--context", "long_objects", "--all", "--kanji", "10"], "十本"),
             (["--context", "day", "--both", "20"], "二十日  はつか"),
         ]:
             proc = self.cli(*args)

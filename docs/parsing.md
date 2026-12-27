@@ -224,7 +224,9 @@ the lexicon and the existing sound rules. In ろっぴゃく, ろっ recovers �
 and ぴゃく recovers 百. The grammar combines them into a phrase headed by
 百. It checks the position of 一, which appears before 千 in 一千万 and
 stays silent in 千. The segmenter tries all matching prefixes within the
-four available four-digit groups.
+four available four-digit groups. The [phonemic realiser](japanese-phonemic.md)
+checks every pronunciation. For instance, 六百本 yields two readings of one
+lexical tree, while ろっぴゃくほん selects only the uncontracted ending.
 
 The Japanese parser reads the current counter definitions on each call. You can
 [add a counter](japanese.md#inspect-or-extend-the-model) after importing

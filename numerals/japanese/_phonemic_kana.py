@@ -1,4 +1,4 @@
-"""Hiragana adapter for the vocabulary of the pinned Japanese grammar only."""
+"""Hiragana adapter for Japanese numeral and counter readings."""
 import re
 from dataclasses import dataclass
 from functools import lru_cache
@@ -17,10 +17,10 @@ def morae(form: str) -> tuple[str, ...]:
 
 # Single-mora correspondences. No alternated word is stored.
 KANA: dict[str, str] = dict(zip(
-    "i u o ka ga kyu ku ko go sa si zi zyu su se ze ta ti tyo Q tu to "
-    "na ni no ha hi hya bya pya hu pu ma mi mu ya yo ri re ro N".split(),
-    "い う お か が きゅ く こ ご さ し じ じゅ す せ ぜ た ち ちょ っ つ と "
-    "な に の は ひ ひゃ びゃ ぴゃ ふ ぷ ま み む や よ り れ ろ ん".split(),
+    "a i u o ka ga kyu ku ko go sa si zi zyu su se ze ta ti tyo Q tu to "
+    "na ni no ha hi hya bya pya hu pu ho bo po ma mi mu ya yo ri re ro N".split(),
+    "あ い う お か が きゅ く こ ご さ し じ じゅ す せ ぜ た ち ちょ っ つ と "
+    "な に の は ひ ひゃ びゃ ぴゃ ふ ぷ ほ ぼ ぽ ま み む や よ り れ ろ ん".split(),
     strict=True,
 ))
 SOUNDS = {v: k for k, v in KANA.items()}

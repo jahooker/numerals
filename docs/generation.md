@@ -176,8 +176,8 @@ the grammar accepts, starting with its usual reading.
 
 English also offers [halves of scale units](english.md#express-halves-of-scale-units).
 Spanish can use [two scale inventories](spanish.md#choose-a-scale).
-Japanese has one decomposition per integer and selects the counter reading
-during lexicalisation.
+Japanese has one decomposition per integer. A [counter](japanese.md#counting-long-objects-with-本)
+can allow multiple lexical choices or multiple pronunciations of one choice.
 
 `select` takes the first tree by default. If there are alternatives and
 you supply a scoring function, the highest score wins. Ties go to the
@@ -382,7 +382,7 @@ The [guides and design notes](./) include the [style guide](style.md).
 The [experiments](../experiments/) explore alternative representations of integers.
 
 - [Expressions](../numerals/expressions.py) defines immutable, hashable nodes, the interpreter, recursive composition and regrouping. `Neg` scopes over the whole magnitude. Zero remainders are omitted. For bare *mil*, the interpreter supplies the one in 1 × 1,000.
-- [Analysis](../numerals/analysis.py) exposes the tree, its value, the selected lexical forms, changes and output. `explain()` prints these stages. The Japanese analysis also exposes `.kanji` and `.hiragana`.
+- [Analysis](../numerals/analysis.py) exposes the tree, its value, the selected lexical forms, changes and output. `explain()` prints these stages. The Japanese analysis also exposes `.kanji`, `.hiragana` and `.realised_tree`.
 - [Scales](../numerals/scales.py) computes short- and long-scale exponents and selects units by magnitude. [English](../numerals/english/scales.py) supplies scale names and [Spanish](../numerals/spanish/scales.py) supplies singular and plural forms.
 
 The shared range for unrestricted cardinals is |n| < 10¹⁶, the limit of the Japanese vocabulary. English and Spanish also accept larger magnitudes up to their respective scale limits. The existing converters and [decimal decomposition experiments](../experiments/decompose10.py) can be used independently.

@@ -11,7 +11,6 @@ from .preferences import Preference, select
 
 if TYPE_CHECKING:
     from . import english, japanese, spanish
-    from .japanese.phonemic import Derivation
 
 
 @dataclass(frozen=True)
@@ -51,25 +50,27 @@ class JapaneseAnalysis(Analysis):
     kanji: str
     hiragana: str
     lexical_tree: japanese.LexicalTree
-    derivations: tuple[Derivation, ...] = ()
+    realised_tree: japanese.RealisedTree
 
     def _result_lines(self) -> tuple[str, ...]:
         return "Kanji    " + self.kanji, "Reading  " + self.hiragana
 
 
-def analyse_japanese(lexical_tree: japanese.LexicalTree, tree: Expr, *, kanji: bool) -> JapaneseAnalysis:
-    """Retain both scripts alongside the interpretation of the selected phrase."""
-    from .japanese.realisation import linearise, orthography, realise
+def analyse_japanese(lexical_tree: japanese.LexicalTree, tree: Expr, *,
+                     kanji: bool, realised_tree: japanese.RealisedTree) -> JapaneseAnalysis:
+    """Describe a particular pronunciation, including non-default readings."""
+    from .japanese.phonemic import surface
+    from .japanese.realisation import linearise, orthography
 
-    words = linearise(lexical_tree)
-    spelling = orthography(words)
-    surface = realise(words)
+    forms = linearise(realised_tree)
+    spelling = orthography(forms)
+    reading = surface(forms)
     notes = (lexical_tree.note,) if lexical_tree.note else ()
-    changes = notes + tuple(map(str, surface.changes))
-    return JapaneseAnalysis(tree, tuple(w.kana for w in words),
-                            spelling if kanji else surface.hiragana,
-                            changes, kanji=spelling, hiragana=surface.hiragana,
-                            lexical_tree=lexical_tree)
+    changes = notes + tuple(map(str, reading.changes))
+    return JapaneseAnalysis(tree, tuple(w.lexeme.kana for w in forms),
+                            spelling if kanji else reading.hiragana,
+                            changes, kanji=spelling, hiragana=reading.hiragana,
+                            lexical_tree=lexical_tree, realised_tree=realised_tree)
 
 
 def prepare(source: int | Expr, decompositions: Callable[[int], Iterator[Expr]],

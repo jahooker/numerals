@@ -26,6 +26,7 @@ from .realisation import (
     mora_count,
     orthography,
     realise,
+    realise_all,
     syllable_count,
 )
 
@@ -36,19 +37,22 @@ if TYPE_CHECKING:
     from ..writers.japanese import (
         Writer,
         analyse,
+        analyse_all,
         decompositions,
         fewest_lexemes,
         fewest_syllables,
         lexicalise,
         spell,
     )
+    from .phonemic import realise_tree, realise_trees
 
 _EXPORTS = {
+    ".phonemic": ("realise_tree", "realise_trees"),
     "..analysis": ("JapaneseAnalysis",),
     "..interpretation.japanese_composition": ("Composition", "Place"),
     "..interpretation.japanese": ("JA", "denote", "interpret"),
     "..writers.japanese": (
-        "decompositions", "fewest_lexemes", "fewest_syllables", "lexicalise", "Writer", "analyse", "spell",
+        "decompositions", "fewest_lexemes", "fewest_syllables", "lexicalise", "Writer", "analyse", "analyse_all", "spell",
     ),
 }
 _MODULES = {name: module for module, names in _EXPORTS.items() for name in names}
@@ -57,7 +61,7 @@ __all__ = [
     "CounterPhrase", "Lexeme", "LexicalTree", "NegativePhrase", "NumeralPhrase",
     "RealisedTree", "Tree", "UnsignedNumeral", "WordForm",
     "lexeme_count", "mora_count", "syllable_count", "Selection", "Surface", "generate",
-    "linearise", "orthography", "realise", *_MODULES,
+    "linearise", "orthography", "realise", "realise_all", *_MODULES,
 ]
 
 

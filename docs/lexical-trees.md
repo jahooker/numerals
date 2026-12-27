@@ -1,7 +1,7 @@
 # Should `LexicalTree` be `Tree[Lexeme]`?
 
-**Status — deferred proposal.** Revisit this when we need to preserve phrase
-structure through a second stage of realisation.
+[Japanese](japanese-phonemic.md) uses `Tree[Lexeme]` and `Tree[WordForm]`.
+The proposal for English and Spanish is deferred.
 
 ## What would the type parameter represent?
 
@@ -63,9 +63,9 @@ Tree[Lexeme] → Tree[Occurrence] → Tree[WordForm]
 ```
 
 Other operations need word order. English ordinal formation targets the
-last lexeme in the chosen order. Japanese sound changes depend on which
-lexemes become neighbours, as when 一 and 歳 give いっさい. Each grammar
-should remain free to linearise when it needs that information.
+last lexeme in the chosen order. Japanese finds the relevant neighbours
+from the tree itself. In 二十一歳 the counter 歳 meets the final 一 of 二十一
+before the grammar linearises the realised tree.
 
 ## When to revisit
 

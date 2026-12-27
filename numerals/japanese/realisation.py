@@ -1,10 +1,8 @@
 """Japanese integer readings, with an inspectable derivation. Python 3.10+.
 
-Realisation is the process of turning a grammatical structure into its
-observable form, whether spoken or written. This module models sound
-changes by rewriting kana. The resulting hiragana gives the spelling
-of a reading. The optional phonemic module uses the same phrase classes
-with WordForm leaves to derive a pronunciation before linearisation.
+The same phrase classes hold lexical entries and realised word forms.
+The phonemic rules operate at grammatical boundaries before linearisation.
+Kana is the spelling of the resulting pronunciation.
 
 Consider 六百 (600). In isolation, the readings of 六 and 百 are written
 ろく and ひゃく in hiragana. In 六百, the spelling reflects the sound
@@ -23,10 +21,9 @@ changes where the two meet.
 
 from __future__ import annotations
 
-import itertools
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Generic, Optional, TypeAlias, TypeVar, final
+from typing import TYPE_CHECKING, Generic, TypeAlias, TypeVar, final
 
 if TYPE_CHECKING:
     from ..interpretation.japanese_composition import (
@@ -85,7 +82,17 @@ class WordForm:
 
     lexeme: Lexeme
     underlying: str
-    steps: tuple[tuple[str, str], ...] = ()
+    # The two edges are independent. Final steps replace only the indicated
+    # suffix of the underlying form, even when the onset changes as well.
+    initial: str = ""
+    final: tuple[tuple[str, str], ...] = ()
+    width: int = 0
+
+    def __post_init__(self) -> None:
+        if self.width < 0 or len(self.initial) + self.width > len(self.underlying):
+            raise ValueError(f"overlapping boundary edits in {self.underlying}")
+        if bool(self.final) != bool(self.width):
+            raise ValueError("expected a width for a final change")
 
     @property
     def kanji(self) -> str:
@@ -101,12 +108,16 @@ class WordForm:
 
     @property
     def phonemes(self) -> str:
-        return self.steps[-1][1] if self.steps else self.underlying
+        stop = len(self.underlying) - self.width
+        middle = self.underlying[len(self.initial):stop]
+        return self.initial + middle + (self.final[-1][1] if self.final else "")
 
-    def change(self, rule: str, result: str) -> WordForm:
-        if result == self.phonemes:
-            return self
-        return replace(self, steps=self.steps + ((rule, result),))
+    @property
+    def steps(self) -> tuple[tuple[str, str], ...]:
+        """Display the independent onset change first for readability."""
+        form = self.initial + self.underlying[len(self.initial):]
+        start = (("change onset", form),) if self.initial else ()
+        return start + tuple((rule, form[:-self.width] + tail) for rule, tail in self.final)
 
     @property
     def kana(self) -> str:
@@ -226,12 +237,15 @@ def _numeral(n: int, *, high: bool = False) -> UnsignedNumeral[Lexeme]:
 
 # A context can select a whole word (二十歳) or just a final digit (十四人).
 # Both choices precede the sound rules.
+FinalReading: TypeAlias = str | tuple[str | None, ...]
+
+
 @dataclass(frozen=True)
 class Context:
     maximum: int
     suffix: Lexeme
     whole: dict[int, str]
-    final: dict[int, str]
+    final: dict[int, FinalReading]
 
 
 CONTEXTS = {
@@ -239,6 +253,7 @@ CONTEXTS = {
         1: "ひとつ", 2: "ふたつ", 3: "みっつ", 4: "よっつ", 5: "いつつ",
         6: "むっつ", 7: "ななつ", 8: "やっつ", 9: "ここのつ", 10: "とお",
     }, {}),
+    "long_objects": Context(LIMIT - 1, Lexeme("本", "ほん"), {}, {7: (None, "しち")}),
     "people": Context(LIMIT - 1, Lexeme("人", "にん"),
                       {1: "ひとり", 2: "ふたり"}, {4: "よ"}),
     "age": Context(LIMIT - 1, Lexeme("歳", "さい"), {20: "はたち"}, {}),
@@ -277,17 +292,19 @@ def whole_word(n: int, context: str) -> Lexeme:
     return Lexeme(spelling, reading, note=f"{spelling} has the whole-word reading {reading}.")
 
 
-def attach_counter(numeral: UnsignedNumeral[Lexeme], spec: Context) -> CounterPhrase[Lexeme]:
+def attach_counter(numeral: UnsignedNumeral[Lexeme], spec: Context) -> Iterator[CounterPhrase[Lexeme]]:
     """Select the final reading from the last lexeme of a productive phrase."""
     last = numeral
     while isinstance(last, NumeralPhrase):
         last = last.post_head or last.head
-    final = spec.final.get(_FINAL_DIGITS[last.kanji])
-    note = ""
-    if final is not None:
-        numeral = _with_final(numeral, final)
-        note = f"Final {last.kanji} takes {final} before {spec.suffix.kanji}."
-    return CounterPhrase(numeral, spec.suffix, note=note)
+    choice = spec.final.get(_FINAL_DIGITS[last.kanji])
+    readings = choice if isinstance(choice, tuple) else (choice,)
+    for final in readings:
+        if final is None:
+            yield CounterPhrase(numeral, spec.suffix)
+        else:
+            note = f"Final {last.kanji} takes {final} before {spec.suffix.kanji}."
+            yield CounterPhrase(_with_final(numeral, final), spec.suffix, note=note)
 
 
 def generate(n: int, *, context: str = "number") -> Iterator[LexicalTree]:
@@ -307,7 +324,7 @@ def generate(n: int, *, context: str = "number") -> Iterator[LexicalTree]:
     if n in spec.whole:
         yield whole_word(n, context)
     else:
-        yield attach_counter(_numeral(n), spec)
+        yield from attach_counter(_numeral(n), spec)
 
 
 # 3. Linearisation and spelling. Sound changes leave the kanji untouched.
@@ -345,18 +362,7 @@ class Selection:
         return orthography(self.words)
 
 
-# 4. Morphophonology. Only adjacent lexical identities license an alternation.
-# For example, both さん and よん end in ん, but only 三 voices 百.
-
-VOICED = {"百": "びゃく", "千": "ぜん"}
-GEMINATING = {
-    "百": (("六", "八"), "ぴゃく"),
-    "千": (("一", "八"), "せん"),
-    "兆": (("一", "八", "十"), "ちょう"),
-    "歳": (("一", "八", "十"), "さい"),
-    "分": (("一", "六", "八", "十"), "ぷん"),
-}
-
+# 4. Surface views of the phonemic derivation.
 
 @dataclass(frozen=True)
 class Change:
@@ -369,26 +375,6 @@ class Change:
         return f"{' + '.join(self.before)} → {''.join(self.after)}  ({self.reason})"
 
 
-def _boundary(i: int, left: Lexeme, right: Lexeme) -> Optional[Change]:
-    a, b = left.kanji, right.kanji
-    before = (left.kana, right.kana)
-    if a == "三" and b in VOICED:
-        after = (left.kana, VOICED[b])
-        return Change(i, before, after, f"voicing after 三 in 三{b}")
-    if b == "分" and a in ("三", "四"):
-        return Change(i, before, (left.kana, "ぷん"), "分 takes ぷん after 三 or 四")
-    if b in GEMINATING:
-        triggers, unit_form = GEMINATING[b]
-        if a in triggers:
-            # For these four stems the final kana is ち, く or う.
-            after = (left.kana[:-1] + "っ", unit_form)
-            reason = "っ marks a long consonant"
-            if unit_form != right.kana:
-                reason += f", with {unit_form} as the form of {b}"
-            return Change(i, before, after, reason)
-    return None
-
-
 @dataclass(frozen=True)
 class Surface:
     parts: tuple[str, ...]
@@ -399,19 +385,22 @@ class Surface:
         return "".join(self.parts)
 
 
+def realise_all(selection: tuple[Lexeme, ...] | Selection | LexicalTree) -> Iterator[Surface]:
+    """Include every pronunciation of the selected lexemes, default first."""
+    from . import phonemic
+
+    if isinstance(selection, (tuple, Selection)):
+        words = selection if isinstance(selection, tuple) else selection.words
+        for forms in phonemic.realise_sequence(words):
+            yield phonemic.surface(forms)
+    else:
+        for tree in phonemic.realise_trees(selection):
+            yield phonemic.surface(linearise(tree))
+
+
 def realise(selection: tuple[Lexeme, ...] | Selection | LexicalTree) -> Surface:
-    """Return surface kana and a record of the licensed boundary changes."""
-    words = selection if isinstance(selection, tuple) else selection.words
-    if any(not isinstance(word, Lexeme) for word in words):
-        raise TypeError("realise expects lexical input, not completed word forms")
-    parts = [word.kana for word in words]
-    changes: list[Change] = []
-    for i, (left, right) in enumerate(itertools.pairwise(words)):
-        change = _boundary(i, left, right)
-        if change:
-            parts[i:i + 2] = change.after
-            changes.append(change)
-    return Surface(tuple(parts), tuple(changes))
+    """Return the default reading and each boundary's contribution in isolation."""
+    return next(realise_all(selection))
 
 
 def lexeme_count(phrase: LexicalTree) -> int:
@@ -429,11 +418,10 @@ def syllable_count(phrase: LexicalTree) -> int:
 
 
 def mora_count(phrase: LexicalTree) -> int:
-    """Count morae in the realised hiragana of this grammar."""
-    # Count kana,
-    # apart from small ゃ, ゅ, ょ,
-    # which share a mora with the preceding kana.
-    return sum(kana not in "ゃゅょ" for kana in realise(phrase).hiragana)
+    """Count morae in the default pronunciation."""
+    from . import phonemic
+
+    return phonemic.mora_count(phonemic.realise_tree(phrase))
 
 
 def __getattr__(name: str):

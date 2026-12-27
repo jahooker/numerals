@@ -10,8 +10,7 @@ from numerals.japanese import realisation as ja
 
 
 def select(n, context="number"):
-    lexical, = ja.generate(n, context=context)
-    return lexical
+    return next(ja.generate(n, context=context))
 
 
 def forbidden(*args, **kwargs):
@@ -32,7 +31,7 @@ def cases():
     rng = random.Random(25)
     for _ in range(1_000):
         n = rng.randrange(10_000, ja.LIMIT)
-        for context in ("number", "age", "people"):
+        for context in ("number", "age", "people", "long_objects"):
             yield n, context
         yield -n, "number"
 
@@ -63,27 +62,24 @@ def check_structure(source, realised):
 
 
 def compare():
-    """Check every word and its source identity, including repeated lexemes."""
+    """Check tree structure, source identity and both views of every variant."""
     count = 0
     for n, context in cases():
-        lexical = select(n, context)
-        words = ja.linearise(lexical)
-        reference = ja.realise(lexical)
-        expected = (reference.parts, ja.mora_count(lexical))
-        # Block both names for the shared lineariser and the output codec.
-        with patch.object(ja, "linearise", forbidden), patch.object(ja, "realise", forbidden), \
-                patch.object(ph, "linearise", forbidden), patch.object(codec, "spell", forbidden):
-            trees = [ph.realise_tree(lexical, analysis=a) for a in ph.ANALYSES]
-        for analysis, tree in zip(ph.ANALYSES, trees, strict=True):
-            check_structure(lexical, tree)
-            forms = ja.linearise(tree)
-            if not all(f.lexeme is w for f, w in zip(forms, words, strict=True)):
-                raise AssertionError((n, context, analysis, "wrong source lexeme"))
-            got = (tuple(f.kana for f in forms), ph.mora_count(tree))
-            if got != expected:
-                raise AssertionError((n, context, analysis, got, expected))
-        count += 1
-    print(f"{count:,} inputs, {count * len(ph.ANALYSES):,} derivations, zero mismatches")
+        for lexical in ja.generate(n, context=context):
+            words = ja.linearise(lexical)
+            with patch.object(ja, "linearise", forbidden), patch.object(ja, "realise", forbidden), \
+                    patch.object(ph, "linearise", forbidden), patch.object(codec, "spell", forbidden):
+                trees = tuple(ph.realise_trees(lexical))
+            for tree, surface in zip(trees, ja.realise_all(words), strict=True):
+                check_structure(lexical, tree)
+                forms = ja.linearise(tree)
+                if not all(f.lexeme is w for f, w in zip(forms, words, strict=True)):
+                    raise AssertionError((n, context, "wrong source lexeme"))
+                expected = sum(c not in "ゃゅょ" for c in surface.hiragana)
+                if ph.surface(forms) != surface or ph.mora_count(tree) != expected:
+                    raise AssertionError((n, context, forms, surface))
+                count += 1
+    print(f"{count:,} pronunciations, zero mismatches")
 
 
 class GenericPhraseTests(unittest.TestCase):
@@ -94,14 +90,13 @@ class GenericPhraseTests(unittest.TestCase):
         for n, context in [(606, "number"), (-3608, "number"), (44, "people"),
                            (20, "age"), (21, "age"), (4, "month")]:
             source = select(n, context)
-            for analysis in ph.ANALYSES:
-                realised = ph.realise_tree(source, analysis=analysis)
-                check_structure(source, realised)
-                self.assertEqual(source.words, ja.linearise(source))
-                self.assertEqual(realised.words, ja.linearise(realised))
-                self.assertEqual(source.words, tuple(f.lexeme for f in realised.words))
-                self.assertEqual(realised.kanji, source.kanji)
-                self.assertEqual(ja.orthography(realised.words), source.kanji)
+            realised = ph.realise_tree(source)
+            check_structure(source, realised)
+            self.assertEqual(source.words, ja.linearise(source))
+            self.assertEqual(realised.words, ja.linearise(realised))
+            self.assertEqual(source.words, tuple(f.lexeme for f in realised.words))
+            self.assertEqual(realised.kanji, source.kanji)
+            self.assertEqual(ja.orthography(realised.words), source.kanji)
 
     def test_phrase_notes_at_multiple_depths(self):
         source = select(21, "age")
@@ -139,20 +134,18 @@ class GenericPhraseTests(unittest.TestCase):
 class PhonemicTests(unittest.TestCase):
     def test_two_occurrences_of_one_lexeme(self):
         lexical = select(606)
-        for analysis in ph.ANALYSES:
-            with self.subTest(analysis=analysis):
-                form = ph.realise_tree(lexical, analysis=analysis)
-                self.assertIsInstance(form, ja.NumeralPhrase)
-                first, last = form.pre_head, form.post_head
-                self.assertIsInstance(first, ja.WordForm)
-                self.assertIs(first.lexeme, last.lexeme)
-                self.assertIs(first.lexeme, lexical.pre_head)
-                self.assertIsNot(first, last)
-                self.assertEqual((first.phonemes, last.phonemes), ("roQ", "roku"))
-                self.assertEqual((first.kana, last.kana), ("ろっ", "ろく"))
-                self.assertEqual(first.lexeme.kana, "ろく")
-                with self.assertRaises(FrozenInstanceError):
-                    first.underlying = "different"
+        form = ph.realise_tree(lexical)
+        self.assertIsInstance(form, ja.NumeralPhrase)
+        first, last = form.pre_head, form.post_head
+        self.assertIsInstance(first, ja.WordForm)
+        self.assertIs(first.lexeme, last.lexeme)
+        self.assertIs(first.lexeme, lexical.pre_head)
+        self.assertIsNot(first, last)
+        self.assertEqual((first.phonemes, last.phonemes), ("roQ", "roku"))
+        self.assertEqual((first.kana, last.kana), ("ろっ", "ろく"))
+        self.assertEqual(first.lexeme.kana, "ろく")
+        with self.assertRaises(FrozenInstanceError):
+            first.underlying = "different"
 
     def test_complete_before_linearisation(self):
         lexical = select(21, "age")
@@ -169,33 +162,72 @@ class PhonemicTests(unittest.TestCase):
         self.assertEqual(ph.hiragana(form), "にじゅういっさい")
         self.assertEqual(ph.mora_count(form), 7)
 
-    def test_three_distinct_derivations(self):
-        tree = select(600)
-        self.assertEqual(ph.realise_tree(tree), ph.realise_tree(tree, analysis="syncope"))
-        for analysis, six, hundred in [
-            ("replacement", ("roku", "roQ"), ("hyaku", "pyaku")),
-            ("syncope", ("roku", "rok", "rop", "roQ"), ("hyaku", "pyaku")),
-            ("epenthesis", ("rok", "rop", "roQ"), ("hyak", "pyak", "pyaku")),
-        ]:
-            result = ph.realise_tree(tree, analysis=analysis)
-            for w, expected in ((result.pre_head, six), (result.head, hundred)):
-                self.assertEqual((w.underlying, *(s for _, s in w.steps)), expected)
-            self.assertEqual(result.head.lexeme.kana, "ひゃく")
-            self.assertEqual(ph.hiragana(result), "ろっぴゃく")
+    def test_syncope_and_assimilation(self):
+        result = ph.realise_tree(select(600))
+        self.assertEqual(result.pre_head.underlying, "roku")
+        self.assertEqual(result.pre_head.steps, (
+            ("delete final vowel", "rok"), ("assimilate stop", "rop"), ("encode geminate", "roQ"),
+        ))
+        self.assertEqual(result.head.underlying, "hyaku")
+        self.assertEqual(result.head.phonemes, "pyaku")
+        self.assertEqual(ph.hiragana(result), "ろっぴゃく")
+
+    def test_independent_edges_before_linearisation(self):
+        source = select(600, "long_objects")
+        with patch.object(ja, "linearise", forbidden), patch.object(codec, "spell", forbidden):
+            short, full = ph.realise_trees(source)
+        hundred = short.numeral.head
+        self.assertIs(hundred.lexeme, source.numeral.head)
+        self.assertEqual(hundred.underlying, "hyaku")
+        self.assertEqual(hundred.phonemes, "pyaQ")
+        self.assertEqual(full.numeral.head.phonemes, "pyaku")
+        self.assertEqual(short.counter.phonemes, "poN")
+        self.assertEqual(full.counter.phonemes, "hoN")
+        self.assertEqual(replace(hundred, initial="").phonemes, "hyaQ")
+        self.assertEqual(replace(hundred, final=(), width=0), full.numeral.head)
+
+    def test_boundary_choices_commute(self):
+        for n in (300, 600, 800, 3000):
+            left, middle, right = select(n, "long_objects").words
+            first, = ph._boundary(left, middle)
+            for second in ph._boundary(middle, right):
+                plain = ph._word(middle)
+                start = replace(plain, initial=first.initial)
+                end = replace(plain, final=second.final, width=second.width)
+                self.assertEqual(replace(start, final=end.final, width=end.width),
+                                 replace(end, initial=start.initial))
+                self.assertEqual(ph._word(middle, first.initial, second),
+                                 replace(end, initial=start.initial))
+
+    def test_overlapping_edits_fail(self):
+        with self.assertRaisesRegex(ValueError, "overlapping"):
+            ja.WordForm(ja.Lexeme("百", "く"), "ku", "p", (("encode geminate", "Q"),), 2)
 
     def test_remainder_can_itself_multiply(self):
-        for analysis in ph.ANALYSES:
-            form = ph.realise_tree(select(3608), analysis=analysis)
-            self.assertEqual(form.head.phonemes, "zeN")
-            self.assertEqual(form.post_head.pre_head.phonemes, "roQ")
-            self.assertEqual(form.post_head.head.phonemes, "pyaku")
-            self.assertEqual(ph.hiragana(form), "さんぜんろっぴゃくはち")
+        form = ph.realise_tree(select(3608))
+        self.assertEqual(form.head.phonemes, "zeN")
+        self.assertEqual(form.post_head.pre_head.phonemes, "roQ")
+        self.assertEqual(form.post_head.head.phonemes, "pyaku")
+        self.assertEqual(ph.hiragana(form), "さんぜんろっぴゃくはち")
 
     def test_ten(self):
-        for analysis in ("syncope", "epenthesis"):
-            form = ph.realise_tree(select(30, "minute"), analysis=analysis)
-            self.assertEqual([s for _, s in form.numeral.head.steps], ["zyu", "zyup", "zyuQ"])
-            self.assertEqual(form.counter.phonemes, "puN")
+        form = ph.realise_tree(select(30, "minute"))
+        self.assertEqual([s for _, s in form.numeral.head.steps], ["zyu", "zyup", "zyuQ"])
+        self.assertEqual(form.counter.phonemes, "puN")
+
+    def test_ten_before_hon(self):
+        long, short = ph.realise_trees(select(20, "long_objects"))
+        for form, trace in [(long, ["zyu", "zyup", "zyuQ"]), (short, ["zi", "zip", "ziQ"])]:
+            self.assertEqual(form.numeral.head.underlying, "zyuu")
+            self.assertEqual([s for _, s in form.numeral.head.steps], trace)
+            self.assertEqual(form.counter.phonemes, "poN")
+
+    def test_counter_kana_round_trip(self):
+        for kana, expected in [("ほん", "hoN"), ("ぼん", "boN"), ("ぽん", "poN"),
+                               ("ぴゃっ", "pyaQ"), ("じっ", "ziQ"), ("ちょう", "tyoo"), ("とお", "too")]:
+            reading = codec.read(kana)
+            self.assertEqual(reading.form, expected)
+            self.assertEqual(codec.spell(reading.form, reading.o_extension), kana)
 
     def test_selected_contextual_and_indivisible_readings(self):
         for n, context, expected in [
@@ -229,21 +261,18 @@ class PhonemicTests(unittest.TestCase):
             (14, "people", "じゅうよにん"), (9, "hour", "くじ"), (7, "month", "しちがつ"),
         ]:
             source = select(n, context)
-            for analysis in ph.ANALYSES:
-                with self.subTest(n=n, context=context, analysis=analysis):
-                    result = ph.realise_tree(source, analysis=analysis)
-                    self.assertEqual(ph.hiragana(result), expected)
-                    self.assertEqual(ph.mora_count(result), ja.mora_count(source))
-                    for f, w in zip(ph.linearise(result), ja.linearise(source), strict=True):
-                        self.assertIs(f.lexeme, w)
+            with self.subTest(n=n, context=context):
+                result = ph.realise_tree(source)
+                self.assertEqual(ph.hiragana(result), expected)
+                self.assertEqual(ph.mora_count(result), ja.mora_count(source))
+                for f, w in zip(ph.linearise(result), ja.linearise(source), strict=True):
+                    self.assertIs(f.lexeme, w)
 
     def test_reject_input_without_structure(self):
         source = select(600)
         for wrong in (source.words, ja.Selection(source.words), ph.realise_tree(source)):
             with self.assertRaises(TypeError):
                 ph.realise_tree(wrong)
-        with self.assertRaises(ValueError):
-            ph.realise_tree(source, analysis="unknown")
 
 
 if __name__ == "__main__":

@@ -1,147 +1,154 @@
-"""Experimental phonemic realisation of Japanese lexical trees.
+"""Japanese phonology at multiplication and counter boundaries.
 
-Use a tree from realisation.generate, not a tuple of lexemes. Each leaf of
-the result retains the original Lexeme. No phrase is linearised until the
-caller requests the ordered WordForms. See docs/japanese-phonemic.md.
+Every join inspects the original lexical pair. A word can receive an
+onset from one join and an independent ending from the next. See
+docs/japanese-phonemic.md for the working syncope analysis.
 """
 from __future__ import annotations
 
-from typing import Literal, NamedTuple
+from collections.abc import Iterator
+from dataclasses import replace
+from itertools import pairwise, product
+from typing import NamedTuple
 
 from . import realisation as ja
 from ._phonemic_kana import morae, read
-from .realisation import RealisedTree, WordForm, linearise
-
-Analysis = Literal["replacement", "syncope", "epenthesis"]
-ANALYSES: tuple[Analysis, ...] = ("replacement", "syncope", "epenthesis")
+from .realisation import Lexeme, RealisedTree, WordForm, linearise
 
 
-class Derivation(NamedTuple):
-    """One possible phonological explanation of an accepted reading."""
+class _Join(NamedTuple):
+    """Changes to the end of the left word and the onset of the right."""
 
-    analysis: Analysis
-    tree: RealisedTree
-
-    def explain(self) -> str:
-        words = []
-        for form in linearise(self.tree):
-            steps = "".join(f" → {result} ({rule})" for rule, result in form.steps)
-            words.append(form.underlying + steps)
-        return f"{self.analysis}  " + " + ".join(words)
+    width: int = 0
+    final: tuple[tuple[str, str], ...] = ()
+    initial: str = ""
 
 
-# In the epenthetic analysis only these roots have a latent final vowel.
-# The tuple stores the root and the vowel to supply if the stop cannot join
-# a geminate. Match the selected reading as well as the key.
-_ROOTS = {
-    "一": ("it", "i"), "八": ("hat", "i"),
-    "六": ("rok", "u"), "百": ("hyak", "u"), "億": ("ok", "u"),
+_PLAIN = _Join()
+_VOICED = {
+    ("三", "百"): "b", ("三", "千"): "z",
+    ("三", "本"): "b", ("千", "本"): "b", ("万", "本"): "b",
+}
+# Lexical licensing matters. Compare 七 (しち) with 一, or 億 with 六.
+_GEMINATING = {
+    "百": ("六", "八"),
+    "千": ("一", "八"),
+    "兆": ("一", "八", "十"),
+    "歳": ("一", "八", "十"),
+    "分": ("一", "六", "八", "十"),
+    "本": ("一", "六", "八", "十", "百"),
 }
 
 
-def _input(lexeme: ja.Lexeme, analysis: Analysis) -> WordForm:
-    if not isinstance(lexeme, ja.Lexeme):
-        raise TypeError("expected an unrealised lexeme")
-    citation = read(lexeme.kana).form
-    if analysis == "epenthesis":
-        root = _ROOTS.get(lexeme.kanji)
-        if root is not None and citation == root[0] + root[1]:
-            return WordForm(lexeme, root[0])
-    return WordForm(lexeme, citation)
+def _boundary(left: Lexeme, right: Lexeme | None) -> tuple[_Join, ...]:
+    if right is None:
+        return (_PLAIN,)
+    a, b = left.kanji, right.kanji
+    if (a, b) in _VOICED:
+        return (_Join(initial=_VOICED[a, b]),)
+    if b == "分" and a in ("三", "四"):
+        return (_Join(initial="p"),)
+    if a not in _GEMINATING.get(b, ()):
+        return (_PLAIN,)
 
-
-def _geminates(left: WordForm, onset: str) -> bool:
-    # This function is only reached at multiplication or counter attachment.
-    # The same generalisation is stated over full and consonant-final inputs.
-    form = left.phonemes
-    if form.endswith(("ku", "k")):
-        return onset == "h"
-    return (form.endswith(("ti", "t")) or form == "zyuu") and onset in "hst"
-
-
-def _double(left: WordForm, onset: str, analysis: Analysis) -> WordForm:
-    form = left.phonemes
-    if analysis == "replacement":
-        tail = morae(form)[-1]
-        return left.change("replace final mora", form[:-len(tail)] + "Q")
-
+    onset = read(right.kana).form[0]
+    initial = "p" if onset == "h" else ""
+    target = initial or onset
+    form = read(left.kana).form
     if form == "zyuu":
-        # A long vowel has no stop to assimilate.
-        left = left.change("shorten ten", form[:-1])
-        left = left.change("copy onset", left.phonemes + onset)
-    else:
-        if analysis == "syncope":
-            left = left.change("delete final vowel", form[:-1])
-        if left.phonemes[-1] not in "kt":
-            raise ValueError("Expected an exposed stop")
-        left = left.change("assimilate stop", left.phonemes[:-1] + onset)
+        # 十 has no stop to expose. Shorten the vowel and copy the onset.
+        steps = (("shorten ten", "u"), ("copy onset", "u" + target), ("encode geminate", "uQ"))
+        default = _Join(2, steps, initial)
+        if b == "本":
+            alternate = (("short form of ten", "i"), ("copy onset", "i" + target), ("encode geminate", "iQ"))
+            return default, _Join(3, alternate, initial)
+        return (default,)
 
-    if left.phonemes[-1] != onset or onset not in "pst":
-        raise ValueError("Expected matching consonants before Q encoding")
-    return left.change("encode geminate", left.phonemes[:-1] + "Q")
-
-
-def _finish(left: WordForm, following: WordForm | None,
-            analysis: Analysis) -> tuple[WordForm, WordForm | None]:
-    """Resolve a word's final edge exactly once, after any initial change."""
-    if following is not None:
-        a, b = left.lexeme.kanji, following.lexeme.kanji
-        onset, rest = following.phonemes[0], following.phonemes[1:]
-        if _geminates(left, onset):
-            if onset == "h":
-                onset = "p"
-                following = following.change("fortition", onset + rest)
-            return _double(left, onset, analysis), following
-        if a == "三" and b in ("百", "千"):
-            following = following.change("voiced series", {"h": "b", "s": "z"}[onset] + rest)
-        elif a in ("三", "四") and b == "分":
-            following = following.change("minute allomorph", "p" + rest)
-
-    if analysis == "epenthesis":
-        root = _ROOTS.get(left.lexeme.kanji)
-        if root is not None and left.underlying == root[0]:
-            # Keep the modified onset, e.g. pyak → pyaku, not hyak → hyaku.
-            left = left.change("insert vowel", left.phonemes + root[1])
-    return left, following
+    if not form.endswith(("ti", "ku")):
+        raise ValueError(f"expected a final stop and vowel in {form!r}")
+    steps = (("delete final vowel", form[-2]), ("assimilate stop", target), ("encode geminate", "Q"))
+    default = _Join(2, steps, initial)
+    if b == "本" and a in ("八", "百"):
+        return default, _PLAIN
+    return (default,)
 
 
-def _numeral(tree: ja.UnsignedNumeral[ja.Lexeme], following: WordForm | None,
-             analysis: Analysis) -> tuple[ja.UnsignedNumeral[WordForm], WordForm | None]:
-    """Pass a licensed neighbour down to the last pronounced leaf."""
-    if isinstance(tree, ja.Lexeme):
-        return _finish(_input(tree, analysis), following, analysis)
-
-    head = _input(tree.head, analysis)
-    pre = post = None
-    if tree.pre_head is not None:
-        # The multiplier may alter the onset of this head.
-        pre, changed_head = _numeral(tree.pre_head, head, analysis)
-        assert changed_head is not None
-        head = changed_head
-    if tree.post_head is None:
-        head, following = _finish(head, following, analysis)
-    else:
-        # Addition blocks contact with the head. The remainder inherits
-        # the external neighbour, e.g. 歳 reaches 一 inside 二十一.
-        head, _ = _finish(head, None, analysis)
-        post, following = _numeral(tree.post_head, following, analysis)
-    return ja.NumeralPhrase(pre, head, post, note=tree.note), following
+def _word(lexeme: Lexeme, initial: str = "", join: _Join = _PLAIN) -> WordForm:
+    if not isinstance(lexeme, Lexeme):
+        raise TypeError("expected an unrealised lexeme")
+    return WordForm(lexeme, read(lexeme.kana).form, initial, join.final, join.width)
 
 
-def realise_tree(tree: ja.LexicalTree, *, analysis: Analysis = "syncope") -> RealisedTree:
-    """Build a fully realised tree. The input tree is never modified."""
-    if analysis not in ANALYSES:
-        raise ValueError(f"Unknown analysis {analysis!r}")
+def _numeral(
+    tree: ja.UnsignedNumeral[Lexeme], following: Lexeme | None,
+) -> Iterator[tuple[ja.UnsignedNumeral[WordForm], str]]:
+    """Return a realised subtree and its contribution to the next onset."""
+    if isinstance(tree, Lexeme):
+        for join in _boundary(tree, following):
+            yield _word(tree, join=join), join.initial
+        return
+    if not isinstance(tree, ja.NumeralPhrase) or not isinstance(tree.head, Lexeme):
+        raise TypeError("expected a Japanese lexical tree")
+
+    # The multiplier meets the original head. Addition blocks contact, so
+    # only the last pronounced constituent meets the external neighbour.
+    prefixes = _numeral(tree.pre_head, tree.head) if tree.pre_head else [(None, "")]
+    for pre, initial in prefixes:
+        if tree.post_head is None:
+            for join in _boundary(tree.head, following):
+                head = _word(tree.head, initial, join)
+                yield ja.NumeralPhrase(pre, head, note=tree.note), join.initial
+        else:
+            head = _word(tree.head, initial)
+            for post, onset in _numeral(tree.post_head, following):
+                yield ja.NumeralPhrase(pre, head, post, note=tree.note), onset
+
+
+def realise_trees(tree: ja.LexicalTree) -> Iterator[RealisedTree]:
+    """Preserve every constituent and each occurrence's source lexeme."""
     if isinstance(tree, ja.CounterPhrase):
-        numeral, counter = _numeral(tree.numeral, _input(tree.counter, analysis), analysis)
-        assert counter is not None
-        return ja.CounterPhrase(numeral, counter, note=tree.note)
-    if isinstance(tree, ja.NegativePhrase):
-        complement, _ = _numeral(tree.complement, None, analysis)
-        return ja.NegativePhrase(_input(tree.marker, analysis), complement, note=tree.note)
-    if isinstance(tree, (ja.Lexeme, ja.NumeralPhrase)):
-        return _numeral(tree, None, analysis)[0]
-    raise TypeError("Expected a Japanese lexical tree with grammatical relations")
+        for numeral, onset in _numeral(tree.numeral, tree.counter):
+            yield ja.CounterPhrase(numeral, _word(tree.counter, onset), note=tree.note)
+    elif isinstance(tree, ja.NegativePhrase):
+        for numeral, _ in _numeral(tree.complement, None):
+            yield ja.NegativePhrase(_word(tree.marker), numeral, note=tree.note)
+    else:
+        for numeral, _ in _numeral(tree, None):
+            yield numeral
+
+
+def realise_tree(tree: ja.LexicalTree) -> RealisedTree:
+    """Choose the first pronunciation of a lexical tree."""
+    return next(realise_trees(tree))
+
+
+def realise_sequence(words: tuple[Lexeme, ...]) -> Iterator[tuple[WordForm, ...]]:
+    """Compatibility for callers that already supplied a flat lexical selection."""
+    if any(not isinstance(w, Lexeme) for w in words):
+        raise TypeError("expected lexical input")
+    for joins in product(*(_boundary(a, b) for a, b in pairwise(words))):
+        edges = (_PLAIN, *joins, _PLAIN)
+        yield tuple(_word(w, edges[i].initial, edges[i + 1]) for i, w in enumerate(words))
+
+
+def surface(forms: tuple[WordForm, ...]) -> ja.Surface:
+    """Spell completed forms. Show each join independently in the trace."""
+    changes = []
+    for i, (left, right) in enumerate(pairwise(forms)):
+        if not left.final and not right.initial:
+            continue
+        before = (left.lexeme.kana, right.lexeme.kana)
+        after = (replace(left, initial="").kana, replace(right, final=(), width=0).kana)
+        if left.final:
+            reason = " → ".join(rule for rule, _ in left.final)
+            if right.initial:
+                reason += f", with {after[1]} as the form of {right.kanji}"
+        elif right.initial == "p":
+            reason = "分 takes ぷん after 三 or 四"
+        else:
+            reason = f"voicing after {left.kanji} in {left.kanji}{right.kanji}"
+        changes.append(ja.Change(i, before, after, reason))
+    return ja.Surface(tuple(w.kana for w in forms), tuple(changes))
 
 
 def hiragana(tree: RealisedTree) -> str:
@@ -157,13 +164,11 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("number", type=int)
-    parser.add_argument("--context", default="number", choices=("number", *ja.CONTEXTS))
-    parser.add_argument("--analysis", choices=ANALYSES)
+    parser.add_argument("--context", choices=("number", *ja.CONTEXTS), default="number")
     args = parser.parse_args()
-    lexical, = ja.generate(args.number, context=args.context)
-    for choice in ((args.analysis,) if args.analysis else ANALYSES):
-        realised = realise_tree(lexical, analysis=choice)
-        print(f"{choice}   {hiragana(realised)}   {mora_count(realised)} morae")
-        for word in linearise(realised):
-            trace = "".join(f" → {s} ({rule})" for rule, s in word.steps)
-            print(f"  {word.lexeme.kanji}   {word.underlying}{trace}   {word.kana}")
+    for phrase in ja.generate(args.number, context=args.context):
+        for realised in realise_trees(phrase):
+            print(f"{hiragana(realised)}   {mora_count(realised)} morae")
+            for word in linearise(realised):
+                trace = "".join(f" → {result} ({rule})" for rule, result in word.steps)
+                print(f"  {word.kanji}   {word.underlying}{trace}   {word.kana}")
