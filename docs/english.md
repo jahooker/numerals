@@ -438,7 +438,10 @@ True
 By default, `english.generate` leaves positive numbers unsigned and uses
 *negative* for negative numbers.
 An explicit `marker` must agree with the integer.
-The converter accepts a single marker on a nonzero magnitude.
+Integer generation supplies at most one marker on a nonzero magnitude.
+Recognition also accepts [nested signs](parsing.md#nested-signs).
+For example, *minus negative one* has a `SignPhrase` around a `ModifiedNumeral`.
+The reverse order, *negative minus one*, fails because an adjective takes an unsigned head.
 Counts in `context="things"` are unsigned.
 An ordinal wraps the whole construction.
 

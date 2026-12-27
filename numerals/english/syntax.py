@@ -112,15 +112,16 @@ def _require_positive(part: UnsignedNumeral) -> None:
 
 @dataclass(frozen=True)
 class SignPhrase:
-    """The sign is the head and takes the whole magnitude as its complement."""
+    """A sign takes a nonzero numeral, including a modified or signed one."""
 
     head: Lexeme
-    complement: UnsignedNumeral
+    complement: Numeral
 
     def __post_init__(self):
         if self.head not in SIGNS:
             raise ValueError("expected plus or minus")
-        _require_positive(self.complement)
+        if not isinstance(self.complement, (SignPhrase, ModifiedNumeral)):
+            _require_positive(self.complement)
 
 
 @dataclass(frozen=True)

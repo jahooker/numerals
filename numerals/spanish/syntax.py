@@ -72,15 +72,16 @@ def _require_nonzero(part: UnsignedNumeral) -> None:
 
 @dataclass(frozen=True)
 class SignPhrase:
-    """The sign is the head and takes the whole magnitude as its complement."""
+    """A sign takes a nonzero numeral, including a modified or signed one."""
 
     head: Lexeme
-    complement: UnsignedNumeral
+    complement: Numeral
 
     def __post_init__(self):
         if self.head not in SIGNS:
             raise ValueError("expected más or menos")
-        _require_nonzero(self.complement)
+        if not isinstance(self.complement, (SignPhrase, ModifiedNumeral)):
+            _require_nonzero(self.complement)
 
 
 @dataclass(frozen=True)
@@ -99,7 +100,8 @@ class ModifiedNumeral:
         _require_nonzero(self.head)
 
 
-LexicalTree = UnsignedNumeral | SignPhrase | ModifiedNumeral
+Numeral = UnsignedNumeral | SignPhrase | ModifiedNumeral
+LexicalTree = Numeral
 
 
 def with_marker(marker: Optional[Lexeme], magnitude: UnsignedNumeral, *, preposed: bool = False) -> LexicalTree:

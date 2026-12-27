@@ -204,8 +204,57 @@ assert 'numerals.japanese.parsing' not in sys.modules
         self.assertEqual(result.tree, parse(result.text, "es"))
         self.assertIn(result, parse_all(result.text, "es", menos_or_negativo="negativo"))
         self.assertFalse(parse_all(result.text, "es", menos_or_negativo="menos"))
-        for invalid in ("menos uno negativo", "uno negativa", "una negativo", "cero negativo"):
+        for invalid in ("negativo menos uno", "uno negativa", "una negativo", "cero negativo"):
             self.assertFalse(parse_all(invalid, "es"), invalid)
+
+    def test_recursive_signs_preserve_scope_and_wording(self):
+        for lang, code, adjective, forms in (
+            (english, "en", english.NEGATIVE, ("minus minus two", "minus negative two")),
+            (spanish, "es", spanish.NEGATIVO, ("menos menos dos", "menos dos negativo", "menos negativo dos")),
+        ):
+            two, = lang.generate(2)
+            inner = [lang.SignPhrase(lang.MINUS, two), lang.ModifiedNumeral(adjective, two)]
+            if lang is spanish:
+                inner.append(spanish.ModifiedNumeral(adjective, two, preposed=True))
+            for text, complement in zip(forms, inner, strict=True):
+                with self.subTest(text=text):
+                    phrase = lang.SignPhrase(lang.MINUS, complement)
+                    self.assertEqual(recognise(text, code), (phrase,))
+                    self.assertEqual(lang.realise(phrase), text)
+                    result, = parse_all(text, code)
+                    self.assertEqual(result.lexical_tree, phrase)
+                    self.assertEqual(result.tree, Neg(Neg(Atom(2))))
+                    self.assertEqual(result.value, 2)
+                    self.assertEqual(lang.spell(result.value), lang.realise(two))
+
+    def test_long_sign_sequences(self):
+        for code, sign, one in (("en", "minus ", "one"), ("es", "menos ", "uno")):
+            self.assertEqual(evaluate(parse(sign * 31 + one, code)), -1)
+            self.assertEqual(recognise(sign * 5000, code), ())
+            too_deep = sign * (sys.getrecursionlimit() + 1) + one
+            self.assertEqual(recognise(too_deep, code), ())
+            self.assertEqual(parse_all(too_deep, code), ())
+
+    def test_operator_order_and_grouping(self):
+        for code, lang, prefix, body in (
+            ("en", english, "plus minus plus ", "negative fifteen hundred"),
+            ("es", spanish, "más menos más ", "mil millones negativo"),
+        ):
+            inner, = recognise(body, code)
+            expected = lang.SignPhrase(lang.PLUS, lang.SignPhrase(lang.MINUS, lang.SignPhrase(lang.PLUS, inner)))
+            result, = parse_all(prefix + body, code)
+            self.assertEqual(result.lexical_tree, expected)
+            self.assertEqual(result.tree, Neg(parse(body, code)))
+            self.assertEqual(lang.realise(expected), prefix + body)
+
+    def test_recursive_signs_under_ordinal_and_inverted_order(self):
+        base, = recognise("minus minus twenty-one", "en")
+        ordinal = english.OrdinalPhrase(base)
+        self.assertEqual(recognise("minus minus twenty-first", "en"), (ordinal,))
+        self.assertEqual(recognise("minus minus one and twenty", "en"), (base,))
+        self.assertEqual(parse("minus minus twenty-first", "en"), Neg(Neg(compose(21, EN))))
+        self.assertFalse(recognise("minus minus twelve", "en", context="things"))
+        self.assertFalse(recognise("minus minus a dozen", "en"))
 
     def test_english_hundreds(self):
         a = parse("fifteen hundred", "en")
@@ -456,11 +505,11 @@ class Rejection(unittest.TestCase):
                     "one and a half thousandth", "one dozen and first",
                     "fifteen hundred thousand", "one two", "twenty--one",
                     "zero hundred", "negative zero", "negative negative one",
-                    "positive zero", "plus minus one", "plus", "positive a dozen",
+                    "positive zero", "plus minus zero", "minus plus", "plus", "positive a dozen",
                     "one million one million", "seven cats", "one " * 5000]),
             ("es", ["ciento", "cien uno", "un mil", "uno millón", "dos millón",
                     "un millones", "veintiuno mil", "treinta uno", "veintiun mil",
-                    "doscientas veintiún", "mil mil", "menos cero", "menos menos uno"]),
+                    "doscientas veintiún", "mil mil", "menos cero", "menos menos cero", "menos más"]),
             ("ja", ["一十", "万", "百百", "十百", "千万円", "一万万", "まいなすれい",
                     "さんせん", "ろくひゃく", "よんびゃく", "じゅうさい歳", "いちにん",
                     "にじゅっさい", "いちふん", "十三月", "零人", "−三歳", "一" * 5000]),

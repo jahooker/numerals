@@ -3,7 +3,7 @@
 from collections.abc import Iterator
 from typing import Optional
 
-from ..parsing.recognition import Match
+from ..parsing.recognition import Match, split_signs
 from .lexicon import (
     AND,
     CARDINALS,
@@ -12,7 +12,7 @@ from .lexicon import (
     MIL,
     NEGATIVE_MARKERS,
     SIGN_ADJECTIVES,
-    SIGN_MARKERS,
+    SIGNS,
     Lexeme,
 )
 from .realisation import Occurrence, inflect_one, render
@@ -20,6 +20,7 @@ from .scales import MILLARDO, PLURALS, SCALE
 from .syntax import (
     LexicalTree,
     NumeralPhrase,
+    SignPhrase,
     TensCompound,
     UnsignedNumeral,
     with_marker,
@@ -34,7 +35,8 @@ _FORMS = {
 }
 _FORMS.update({head.lemma: head for head in _HEADS})
 _FORMS.update({plural: head for head, plural in PLURALS.items()})
-_INITIAL = {word.lemma: word for word in SIGN_MARKERS}
+_SIGNS = {word.lemma: word for word in SIGNS}
+_INITIAL = {word.lemma: word for word in SIGN_ADJECTIVES}
 _FINAL = {
     inflect_one(Occurrence(word, gender)).form: word
     for word in SIGN_ADJECTIVES
@@ -84,29 +86,31 @@ def candidates(text: str, *, gender: Optional[str] = None,
         raise TypeError("millardo must be a boolean")
     if menos_or_negativo not in (None, "menos", "negativo"):
         raise ValueError("menos_or_negativo must be menos or negativo")
-    words = text.split()
+    signs, words = split_signs(text.split(), _SIGNS)
     if not words:
         return
-    # Strip at most one sign. No sign belongs to the unsigned vocabulary.
-    marker = _INITIAL.get(words[0])
-    preposed = marker in SIGN_ADJECTIVES
-    if marker is not None:
-        words = words[1:]
-    elif words[-1] in _FINAL:
-        marker = _FINAL[words.pop()]
+    adjective = _INITIAL.get(words[0])
+    preposed = adjective is not None
     if preposed:
         if gender not in (None, "standalone"):
             return
         gender = "standalone"
-    if marker in NEGATIVE_MARKERS and menos_or_negativo not in (None, marker.lemma):
-        return
+        words = words[1:]
+    elif words[-1] in _FINAL:
+        adjective = _FINAL[words.pop()]
+    if menos_or_negativo is not None:
+        for marker in (*signs, adjective):
+            if marker in NEGATIVE_MARKERS and marker.lemma != menos_or_negativo:
+                return
     try:
         tokens = [_FORMS[w] for w in words if w != AND.lemma]
         uses_millardo = SCALE[MILLARDO] in tokens
         if uses_millardo and millardo is False:
             return
         magnitude = _phrase(tokens, uses_millardo or bool(millardo))
-        phrase = with_marker(marker, magnitude, preposed=preposed)
+        phrase = with_marker(adjective, magnitude, preposed=preposed)
+        for sign in reversed(signs):
+            phrase = SignPhrase(sign, phrase)
     except (KeyError, ValueError):
         return
     for agreement in GENDERS if gender is None else (gender,):

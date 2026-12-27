@@ -41,10 +41,14 @@ assert phrase == english.NumeralPhrase(english.Lexeme("fifteen"), english.Lexeme
 assert english.realise(phrase) == "fifteen hundred"
 assert recognise("fifteen hundredth", "en") == (english.OrdinalPhrase(phrase),)
 assert recognise("fifteen hundred thousand", "en") == ()
+assert recognise("minus negative fifteen hundred", "en") == (
+    english.SignPhrase(english.MINUS, english.ModifiedNumeral(english.NEGATIVE, phrase)),)
 phrase, = recognise("veintiún mil veintiuno", "es")
 assert phrase.pre_head == phrase.post_head == spanish.Lexeme("veintiuno")
 assert spanish.realise(phrase, gender="feminine") == "veintiuna mil veintiuna"
 assert recognise("veintiún mil veintiuno positivo", "es") == (spanish.ModifiedNumeral(spanish.POSITIVO, phrase),)
+assert recognise("menos veintiún mil veintiuno negativo", "es") == (
+    spanish.SignPhrase(spanish.MINUS, spanish.ModifiedNumeral(spanish.NEGATIVO, phrase)),)
 phrase, = recognise("ろっぴゃく", "ja")
 assert phrase.kanji == "六百"
 assert japanese.realise(phrase).hiragana == "ろっぴゃく"
@@ -126,7 +130,11 @@ class SignConstructions(unittest.TestCase):
             self.assertEqual((sign.head, sign.complement), (lang.MINUS, one))
             self.assertEqual((modified.adjective, modified.head), (negative, one))
             self.assertEqual(lang.interpret(sign), lang.interpret(modified))
-            for bad in (sign, modified, next(lang.generate(0)), lang.PLUS, positive):
+            for inner in (sign, modified):
+                self.assertEqual(lang.SignPhrase(lang.MINUS, inner).complement, inner)
+                with self.assertRaises(ValueError):
+                    lang.ModifiedNumeral(negative, inner)
+            for bad in (next(lang.generate(0)), lang.PLUS, positive):
                 with self.subTest(lang=lang, bad=bad):
                     with self.assertRaises(ValueError):
                         lang.SignPhrase(lang.MINUS, bad)
@@ -150,11 +158,22 @@ class SignConstructions(unittest.TestCase):
         with self.assertRaises(ValueError):
             next(spanish.generate(2, preposed=True))
 
-    def test_multiple_markers_are_outside_the_integer_grammar(self):
-        for lang, forms in (("en", ("minus negative two", "negative minus two", "negative negative two")),
-                            ("es", ("menos negativo dos", "negativo menos dos", "menos dos negativo"))):
+    def test_adjectives_take_only_unsigned_heads(self):
+        for lang, forms in (("en", ("negative minus two", "negative negative two", "plus positive minus two")),
+                            ("es", ("negativo menos dos", "negativo negativo dos", "más positivo menos dos"))):
             for text in forms:
                 self.assertEqual(recognise(text, lang), (), text)
+
+    def test_integer_generation_still_uses_at_most_one_marker(self):
+        for lang, positive, negative in ((english, english.POSITIVE, english.NEGATIVE),
+                                         (spanish, spanish.POSITIVO, spanish.NEGATIVO)):
+            one = lang.ONE
+            self.assertEqual(list(lang.generate(1)), [one])
+            default = lang.ModifiedNumeral(negative, one) if lang is english else lang.SignPhrase(lang.MINUS, one)
+            self.assertEqual(list(lang.generate(-1)), [default])
+            for n, operator, adjective in ((1, lang.PLUS, positive), (-1, lang.MINUS, negative)):
+                self.assertEqual(list(lang.generate(n, marker=operator)), [lang.SignPhrase(operator, one)])
+                self.assertEqual(list(lang.generate(n, marker=adjective)), [lang.ModifiedNumeral(adjective, one)])
 
     def test_alternative_groupings_round_trip(self):
         for lang, code, n, adjective in ((english, "en", 1500, english.NEGATIVE),

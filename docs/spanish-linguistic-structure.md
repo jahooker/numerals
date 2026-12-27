@@ -96,10 +96,12 @@ To reproduce the wording, keep the result of `recognise` or the
 * In *más cinco*, the operator heads a `SignPhrase`.
   In both orders of *cinco positivo*, the numeral heads a `ModifiedNumeral`.
   The adjective's position is recorded separately from its grammatical role.
-* Both generation and recognition use the same rule to select the constructor.
-  The parser removes one marker, recognises the unsigned magnitude and checks
-  agreement by rendering the whole phrase.
-  The `menos_or_negativo` filter applies only to negative readings.
+* Recognition collects initial *más* and *menos* operators, then looks for
+  one optional adjective before or after the unsigned magnitude.
+  It restores the operators from right to left and checks agreement
+  by rendering the whole phrase.
+  The `menos_or_negativo` filter applies to each negative marker.
+  Leave it unset to accept a mixture such as *menos dos negativo*.
 * Interpretation gives *más* and *positivo* the same arithmetic effect.
   Both *menos* and *negativo* wrap the magnitude in one `Neg`.
   The original grouping survives.

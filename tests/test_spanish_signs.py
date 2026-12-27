@@ -86,9 +86,21 @@ class SpanishSigns(unittest.TestCase):
         self.assertEqual(es.spell(-1), "menos uno")
         self.assertEqual(es.spell(-1, menos_or_negativo="negativo"), "uno negativo")
 
+    def test_agreement_and_negative_filter_under_signs(self):
+        phrase = es.SignPhrase(es.PLUS, es.ModifiedNumeral(es.NEGATIVO, es.ONE))
+        text = "más una negativa"
+        self.assertEqual(es.realise(phrase, gender="feminine"), text)
+        self.assertEqual(recognise(text, "es", menos_or_negativo="negativo"), (phrase,))
+        self.assertFalse(recognise(text, "es", gender="standalone"))
+        self.assertFalse(recognise(text, "es", menos_or_negativo="menos"))
+        self.assertFalse(recognise("menos menos uno", "es", menos_or_negativo="negativo"))
+        self.assertFalse(recognise("menos negativo uno", "es", gender="feminine"))
+        for preference in ("menos", "negativo"):
+            self.assertFalse(recognise("menos uno negativo", "es", menos_or_negativo=preference))
+
     def test_bad_signs_are_rejected_before_interpretation(self):
         for text in ("más", "positivo", "mas uno", "uno más", "positiva una", "uno positiva",
-                     "una positivo", "más uno positivo", "más menos uno", "menos uno positivo",
+                     "una positivo", "más positivo uno positivo", "más menos", "menos uno negativa",
                      "uno positivo negativo", "positivo positivo uno", "mil más uno", "uno más dos",
                      "más cero", "cero positivo", "positivo cero", "cero negativa", "menos cero"):
             with self.subTest(text=text):

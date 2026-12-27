@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from importlib import import_module
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Optional, TypeVar
 from unicodedata import normalize
 
 from .._languages import get_language
@@ -37,10 +38,21 @@ def _matches(text: str, language: str, **options: Optional[str | bool]):
     return candidates(text, **options)
 
 
+_Result = TypeVar("_Result")
+
+
+def _distinct(results: Iterable[_Result]) -> tuple[_Result, ...]:
+    """Treat trees too deep to render, interpret or hash as unsupported input."""
+    try:
+        return tuple(dict.fromkeys(results))
+    except RecursionError:
+        return ()
+
+
 def recognise(text: str, language: str, **options: Optional[str | bool]) -> tuple[
         english.Numeral | english.OrdinalPhrase | spanish.LexicalTree | japanese.LexicalTree, ...]:
     """Recover distinct phrases before applying any constraints on their values."""
-    return tuple(dict.fromkeys(match.phrase for match in _matches(text, language, **options)))
+    return _distinct(match.phrase for match in _matches(text, language, **options))
 
 
 def parse_all(text: str, language: str, **options: Optional[str | bool]) -> tuple[Analysis, ...]:
@@ -49,7 +61,7 @@ def parse_all(text: str, language: str, **options: Optional[str | bool]) -> tupl
     name = get_language(language).__name__.split(".")[-1]
     interpreter = import_module(f"..interpretation.{name}", __name__)
     results = (interpreter.analyse_match(match) for match in matches)
-    return tuple(dict.fromkeys(result for result in results if result is not None))
+    return _distinct(result for result in results if result is not None)
 
 
 def parse(text: str, language: str, **options: Optional[str | bool]) -> Expr:

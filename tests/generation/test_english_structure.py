@@ -297,6 +297,10 @@ class Constituents(unittest.TestCase):
             self.assertEqual(writer.realise(OrdinalPhrase(ModifiedNumeral(NEGATIVE, TWO))), "(second)")
             self.assertEqual(writer.realise(ModifiedNumeral(POSITIVE, TWO)), "positive two")
             self.assertEqual(writer.realise(OrdinalPhrase(SignPhrase(PLUS, TWO))), "plus second")
+            nested = SignPhrase(MINUS, ModifiedNumeral(NEGATIVE, TWO))
+            self.assertEqual(writer.realise(nested), "((two))")
+            self.assertEqual(writer.realise(OrdinalPhrase(nested)), "((second))")
+            self.assertEqual(writer.realise(SignPhrase(PLUS, nested)), "plus ((two))")
 
     def test_word_order_and_inflection_preserve_structure(self):
         compound = TensCompound(Lexeme("twenty"), ONE)
@@ -335,7 +339,7 @@ class Constituents(unittest.TestCase):
         with self.assertRaises(ValueError):
             SignPhrase(ONE, TWO)
         with self.assertRaises(ValueError):
-            SignPhrase(PLUS, SignPhrase(MINUS, ONE))
+            SignPhrase(PLUS, OrdinalPhrase(ONE))
         phrase = NumeralPhrase(ONE, Lexeme("grand"))
         self.assertEqual(realise(phrase), "one grand")
         with self.assertRaisesRegex(ValueError, "unknown scale head"):

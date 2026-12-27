@@ -62,6 +62,9 @@ A `marker` selects the wording for a nonzero integer of the corresponding sign.
 It takes precedence over the existing `negative` preference.
 An adjective normally follows the numeral.
 Use `preposed=True` for the alternative order on standalone numbers.
+The integer generator supplies at most one marker.
+The [inverse parser](parsing.md#nested-signs) can recognise a sign before
+another sign or an adjective, as in *menos menos dos* and *menos negativo dos*.
 See [the worked example](spanish-linguistic-structure.md) for explicit positives and agreement.
 
 ## Gender and negative numbers
