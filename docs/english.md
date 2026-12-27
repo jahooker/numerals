@@ -371,12 +371,12 @@ expression for eleven to one lexeme.
 ```pycon
 >>> from numerals import EN, analyse, compose
 >>> english.lexicalise(compose(11, EN))
-Lexeme(lemma='eleven')
+CardinalLexeme(lemma='eleven')
 >>> phrase = analyse(121, "en").lexical_tree
 >>> phrase.pre_head, phrase.head
-(Lexeme(lemma='one'), Lexeme(lemma='hundred'))
+(CardinalLexeme(lemma='one'), Lexeme(lemma='hundred'))
 >>> phrase.post_head
-TensCompound(tens=Lexeme(lemma='twenty'), units=Lexeme(lemma='one'))
+TensCompound(tens=CardinalLexeme(lemma='twenty'), units=CardinalLexeme(lemma='one'))
 
 ```
 
@@ -389,12 +389,12 @@ hyphens.
 >>> compound = phrase.post_head
 >>> lexemes = english.linearise(compound)
 >>> lexemes
-(Lexeme(lemma='twenty'), Lexeme(lemma='one'))
+(CardinalLexeme(lemma='twenty'), CardinalLexeme(lemma='one'))
 >>> english.linearise(compound, inverted=True)
-(Lexeme(lemma='one'), Lexeme(lemma='and'), Lexeme(lemma='twenty'))
+(CardinalLexeme(lemma='one'), Lexeme(lemma='and'), CardinalLexeme(lemma='twenty'))
 >>> forms = english.inflect(english.OrdinalPhrase(compound))
 >>> forms[-1]
-WordForm(lexeme=Lexeme(lemma='one'), form='first')
+WordForm(lexeme=CardinalLexeme(lemma='one'), form='first')
 >>> english.orthography(forms)
 'twenty-first'
 
@@ -511,6 +511,25 @@ base in an `OrdinalPhrase`. Of the three readings of 1500 above, only
 
 The lexicon pairs *one*, *two* and *three* with *first*, *second* and *third*.
 Each word has its own syllable count.
+The cardinals are `CardinalLexeme` entries and their irregular partners
+are `OrdinalLexeme` entries. A regular form such as *fourth* comes from
+inflecting *four*.
+
+Lexemes compare equal when both their category and lemma agree.
+For hand-built phrases, `Lexeme` looks up the category of a known word.
+Supplying a category explicitly leaves the built-in vocabulary unchanged.
+
+```pycon
+>>> from numerals.english import CardinalLexeme, OrdinalLexeme
+>>> Lexeme("one") == CardinalLexeme("one") == english.ONE
+True
+>>> Lexeme("first") == OrdinalLexeme("first") == english.FIRST
+True
+>>> CardinalLexeme("one") == OrdinalLexeme("one")
+False
+
+```
+
 For *twenty-second*, inflection keeps *two* as the underlying lexeme
 so that orthography can recognise the tens compound and supply the hyphen.
 
@@ -673,6 +692,7 @@ Give its syllable count in isolation and its role in the grammar.
 | Declaration | Use |
 | --- | --- |
 | `ZERO = _cardinal("zero", syllables=2, value=0)` | Generate and parse *zero* as an ordinary cardinal. |
+| `FIRST = _ordinal("first", syllables=1, cardinal=ONE)` | Supply *first* as the irregular ordinal of *one*. |
 | `NIL = _word("nil", syllables=1, value=0)` | Interpret *nil* as 0 when supplied directly. |
 | `OH = _word("oh", syllables=1, digit="0")` | Read 0 as *oh* in a digit string. |
 | `MYRIAD = _word("myriad", syllables=3, group=10_000, plural="myriads")` | Generate and parse *a myriad* and *two myriads* when counting things. |

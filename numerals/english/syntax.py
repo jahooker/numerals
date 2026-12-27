@@ -19,7 +19,9 @@ from .lexicon import (
     TENS_WORDS,
     ZERO,
     A,
+    CardinalLexeme,
     Lexeme,
+    OrdinalLexeme,
 )
 
 
@@ -36,7 +38,8 @@ class TensCompound:
 
 
 def _require_head(head: Lexeme) -> None:
-    if not isinstance(head, Lexeme) or head in NON_HEADS:
+    if (not isinstance(head, Lexeme) or isinstance(head, (CardinalLexeme, OrdinalLexeme))
+            or head in NON_HEADS):
         raise ValueError("expected a scale head")
 
 
@@ -189,7 +192,8 @@ class SequencePhrase:
     def __post_init__(self):
         if not isinstance(self.parts, tuple) or not self.parts:
             raise ValueError("a sequence needs a nonempty tuple of parts")
-        if not all(isinstance(part, (UnsignedNumeral, SequencePhrase)) for part in self.parts):
+        if not all(isinstance(part, (UnsignedNumeral, SequencePhrase)) and not isinstance(part, OrdinalLexeme)
+                   for part in self.parts):
             raise ValueError("expected unsigned numeral or sequence parts")
 
 

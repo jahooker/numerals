@@ -14,7 +14,9 @@ from .lexicon import (
     SCORE,
     TENS_WORDS,
     A,
+    CardinalLexeme,
     Lexeme,
+    OrdinalLexeme,
     syllables,
 )
 from .syntax import (
@@ -113,7 +115,7 @@ def syllable_count(phrase: LexicalTree, *, inverted: bool = False,
 
     *prefix, last = words
     count = sum(syllables(word, overrides) for word in prefix)
-    if last in IRREGULAR_ORDINALS:
+    if isinstance(last, CardinalLexeme) and last in IRREGULAR_ORDINALS:
         return count + syllables(IRREGULAR_ORDINALS[last], overrides)
 
     if overrides and (form := ordinal_form(last)) in overrides:
@@ -134,18 +136,20 @@ _ORDINAL_ENDINGS = (
 
 def ordinal_form(lemma: Lexeme | str, *, zero: str = "zeroth") -> str:
     """Inflect a single lexeme or the end of a formatted writer group."""
+    if isinstance(lemma, OrdinalLexeme):
+        raise ValueError("expected a cardinal, got an ordinal")
     if isinstance(lemma, Lexeme):
-        if lemma in IRREGULAR_ORDINALS:
+        if isinstance(lemma, CardinalLexeme) and lemma in IRREGULAR_ORDINALS:
             return IRREGULAR_ORDINALS[lemma].lemma
         lemma = lemma.lemma
     else:
+        if any(lemma == word.lemma for word in IRREGULAR_ORDINALS.values()):
+            raise ValueError("expected a cardinal, got an ordinal")
         # A writer may already have joined the words, even without a separator.
         for cardinal, ordinal in IRREGULAR_ORDINALS.items():
             if lemma.endswith(cardinal.lemma):
                 return lemma.removesuffix(cardinal.lemma) + ordinal.lemma
 
-    if any(lemma == word.lemma for word in IRREGULAR_ORDINALS.values()):
-        raise ValueError("expected a cardinal, got an ordinal")
     if lemma == "zero":
         return zero
     for ending, replacement in _ORDINAL_ENDINGS:

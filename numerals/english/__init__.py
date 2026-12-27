@@ -13,7 +13,7 @@ from .lexicon import ( # isort: skip
     FIRST, SECOND, THIRD,
     TEENS, TENS,
     DOZEN, SCORE, GROSS, MYRIAD,
-    Lexeme,
+    Lexeme, CardinalLexeme, OrdinalLexeme,
 )
 
 if TYPE_CHECKING:
@@ -108,9 +108,9 @@ _EXPORTS = {
 }
 _MODULES = {name: module for module, names in _EXPORTS.items() for name in names}
 __all__ = [
-    "A", "AND", "DIGIT_NAMES", "DIGITS", "DOZEN", "FIRST", "GROSS", "HALF", "IRREGULAR_ORDINALS",
-    "Lexeme", "MINUS", "MYRIAD", "NEGATIVE", "ONE", "PLUS", "POSITIVE", "SCORE", "SECOND", "TEENS", "TENS",
-    "THIRD", "THREE", "TWO", "ZERO", *_MODULES,
+    "A", "AND", "CardinalLexeme", "DIGIT_NAMES", "DIGITS", "DOZEN", "FIRST", "GROSS", "HALF", "IRREGULAR_ORDINALS",
+    "Lexeme", "MINUS", "MYRIAD", "NEGATIVE", "ONE", "OrdinalLexeme", "PLUS", "POSITIVE", "SCORE", "SECOND",
+    "TEENS", "TENS", "THIRD", "THREE", "TWO", "ZERO", *_MODULES,
 ]
 
 

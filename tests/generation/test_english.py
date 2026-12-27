@@ -3,7 +3,9 @@ from functools import partial
 
 from numerals import EN, analyse, as_hundreds, compose, english, recognise, spell
 from numerals.english import (
+    CardinalLexeme,
     LongScale,
+    OrdinalLexeme,
     Scale,
     ShortScale,
     Writer,
@@ -50,11 +52,39 @@ class SharedEnglishGrammar(unittest.TestCase):
         self.assertEqual(inverted.cardinal(121), "one hundred, one and twenty")
         self.assertEqual(inverted.ordinal(121), "one hundred, one and twentieth")
 
+    def test_lexical_identity_includes_category(self):
+        cardinal = CardinalLexeme("one")
+        ordinal = OrdinalLexeme("one")
+        self.assertNotEqual(cardinal, ordinal)
+        self.assertEqual({cardinal, ordinal, english.ONE}, {cardinal, ordinal})
+        entries = {cardinal: "cardinal", ordinal: "ordinal"}
+        self.assertEqual(entries[english.Lexeme("one")], "cardinal")
+        self.assertEqual(entries[OrdinalLexeme("one")], "ordinal")
+        self.assertNotIn(ordinal, english.IRREGULAR_ORDINALS)
+        self.assertIs(type(english.Lexeme("grand")), english.Lexeme)
+
+    def test_category_alone_does_not_license_a_numeral(self):
+        for word in (OrdinalLexeme("one"), CardinalLexeme("first"), CardinalLexeme("grand")):
+            with self.subTest(word=word):
+                with self.assertRaises(ValueError):
+                    english.denote(word)
+                with self.assertRaises(ValueError):
+                    english.OrdinalPhrase(word)
+                with self.assertRaises(ValueError):
+                    english.NumeralPhrase(english.ONE, word)
+        with self.assertRaises(ValueError):
+            english.ordinal_form(OrdinalLexeme("one"))
+        with self.assertRaises(ValueError):
+            english.SequencePhrase((english.ONE, english.FIRST))
+
     def test_irregular_ordinals_have_their_own_lexical_entries(self):
         for cardinal, ordinal, count in [(english.ONE, english.FIRST, 1),
                                          (english.TWO, english.SECOND, 2),
                                          (english.THREE, english.THIRD, 1)]:
             with self.subTest(cardinal=cardinal):
+                self.assertIsInstance(cardinal, CardinalLexeme)
+                self.assertIsInstance(ordinal, OrdinalLexeme)
+                self.assertEqual(english.Lexeme(ordinal.lemma), ordinal)
                 self.assertIs(english.IRREGULAR_ORDINALS[cardinal], ordinal)
                 self.assertEqual(english.syllable_count(ordinal), count)
                 self.assertEqual(english.ordinal_form(english.Lexeme(cardinal.lemma)), ordinal.lemma)

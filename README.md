@@ -11,7 +11,7 @@ to a phrase.
 >>> en, = recognise("twenty-one", "en")
 >>> es, = recognise("veintiuno", "es")
 >>> en, es
-(TensCompound(tens=Lexeme(lemma='twenty'), units=Lexeme(lemma='one')), Lexeme(lemma='veintiuno'))
+(TensCompound(tens=CardinalLexeme(lemma='twenty'), units=CardinalLexeme(lemma='one')), Lexeme(lemma='veintiuno'))
 >>> english.realise(en), spanish.realise(es)
 ('twenty-one', 'veintiuno')
 >>> english.denote(en), spanish.denote(es)
