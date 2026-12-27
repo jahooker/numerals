@@ -14,8 +14,12 @@ from .realisation import (
     LexicalTree,
     NegativePhrase,
     NumeralPhrase,
+    RealisedTree,
     Selection,
     Surface,
+    Tree,
+    UnsignedNumeral,
+    WordForm,
     generate,
     lexeme_count,
     linearise,
@@ -51,6 +55,7 @@ _MODULES = {name: module for module, names in _EXPORTS.items() for name in names
 __all__ = [
     "CONTEXTS", "LIMIT", "UNITS", "Change", "Context",
     "CounterPhrase", "Lexeme", "LexicalTree", "NegativePhrase", "NumeralPhrase",
+    "RealisedTree", "Tree", "UnsignedNumeral", "WordForm",
     "lexeme_count", "mora_count", "syllable_count", "Selection", "Surface", "generate",
     "linearise", "orthography", "realise", *_MODULES,
 ]

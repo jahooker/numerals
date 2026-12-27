@@ -63,4 +63,17 @@ def analyse_match(match: JapaneseMatch) -> Optional[JapaneseAnalysis]:
         spec = CONTEXTS[match.context]
         if not 1 <= evaluate(tree) <= spec.maximum:
             return None
-    return analyse_japanese(match.phrase, tree, kanji=match.kanji)
+    if not match.derivations:
+        return analyse_japanese(match.phrase, tree, kanji=match.kanji)
+
+    # These forms already passed whole-tree verification. Preserve their
+    # derivations without running the original kana rewriter a second time.
+    forms = match.derivations[0].tree.words
+    spelling = "".join(w.kanji for w in forms)
+    reading = "".join(w.kana for w in forms)
+    notes = (match.phrase.note,) if match.phrase.note else ()
+    return JapaneseAnalysis(
+        tree, tuple(w.lexeme.kana for w in forms), spelling if match.kanji else reading,
+        notes + tuple(d.explain() for d in match.derivations),
+        kanji=spelling, hiragana=reading, lexical_tree=match.phrase, derivations=match.derivations,
+    )

@@ -11,6 +11,7 @@ from .preferences import Preference, select
 
 if TYPE_CHECKING:
     from . import english, japanese, spanish
+    from .japanese.phonemic import Derivation
 
 
 @dataclass(frozen=True)
@@ -50,6 +51,7 @@ class JapaneseAnalysis(Analysis):
     kanji: str
     hiragana: str
     lexical_tree: japanese.LexicalTree
+    derivations: tuple[Derivation, ...] = ()
 
     def _result_lines(self) -> tuple[str, ...]:
         return "Kanji    " + self.kanji, "Reading  " + self.hiragana

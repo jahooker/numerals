@@ -3,7 +3,8 @@
 Realisation is the process of turning a grammatical structure into its
 observable form, whether spoken or written. This module models sound
 changes by rewriting kana. The resulting hiragana gives the spelling
-of a reading without attempting a phonetic or phonemic transcription.
+of a reading. The optional phonemic module uses the same phrase classes
+with WordForm leaves to derive a pronunciation before linearisation.
 
 Consider 六百 (600). In isolation, the readings of 六 and 百 are written
 ろく and ひゃく in hiragana. In 六百, the spelling reflects the sound
@@ -25,7 +26,7 @@ from __future__ import annotations
 import itertools
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Generic, Optional, TypeAlias, TypeVar, final
 
 if TYPE_CHECKING:
     from ..interpretation.japanese_composition import (
@@ -61,53 +62,128 @@ def _check(n: int) -> None:
 # 2. Lexical selection. Store the ordinary reading alongside its spelling.
 
 @dataclass(frozen=True)
-class _LexicalNode:
+class _Node:
     # Selection notes explain a choice without changing lexical identity.
     note: str = field(default="", kw_only=True, compare=False, repr=False)
 
-    @property
-    def words(self) -> tuple[Lexeme, ...]:
-        """The ordered lexemes, for callers inspecting the original selection."""
-        return linearise(self)
-
 
 @dataclass(frozen=True)
-class Lexeme(_LexicalNode):
+@final
+class Lexeme(_Node):
     kanji: str
     kana: str
 
+    @property
+    def words(self) -> tuple[Lexeme, ...]:
+        return (self,)
 
-class _Phrase(_LexicalNode):
+
+@dataclass(frozen=True)
+@final
+class WordForm:
+    """One occurrence of a lexeme, with an immutable local derivation."""
+
+    lexeme: Lexeme
+    underlying: str
+    steps: tuple[tuple[str, str], ...] = ()
+
     @property
     def kanji(self) -> str:
+        return self.lexeme.kanji
+
+    @property
+    def note(self) -> str:
+        return self.lexeme.note
+
+    @property
+    def words(self) -> tuple[WordForm, ...]:
+        return (self,)
+
+    @property
+    def phonemes(self) -> str:
+        return self.steps[-1][1] if self.steps else self.underlying
+
+    def change(self, rule: str, result: str) -> WordForm:
+        if result == self.phonemes:
+            return self
+        return replace(self, steps=self.steps + ((rule, result),))
+
+    @property
+    def kana(self) -> str:
+        from ._phonemic_kana import read, spell
+
+        return spell(self.phonemes, read(self.lexeme.kana).o_extension)
+
+
+T = TypeVar("T", Lexeme, WordForm)
+
+
+class _Phrase(_Node, Generic[T]):
+    @property
+    def words(self: _Branch[T]) -> tuple[T, ...]:
+        return linearise(self)
+
+    @property
+    def kanji(self: _Branch[T]) -> str:
         return orthography(self.words)
 
 
 @dataclass(frozen=True)
-class NumeralPhrase(_Phrase):
+@final
+class NumeralPhrase(_Phrase[T]):
     """In 十二, 十 is the head and 二 is its post-head dependent."""
 
-    pre_head: Optional[UnsignedNumeral]
-    head: Lexeme
-    post_head: Optional[UnsignedNumeral] = None
+    pre_head: UnsignedNumeral[T] | None
+    head: T
+    post_head: UnsignedNumeral[T] | None = None
+
+    def __post_init__(self) -> None:
+        _check_children(self.head, self.pre_head, self.post_head)
 
 
-UnsignedNumeral = Lexeme | NumeralPhrase
-
-
-@dataclass(frozen=True)
-class CounterPhrase(_Phrase):
-    numeral: UnsignedNumeral
-    counter: Lexeme
+UnsignedNumeral: TypeAlias = T | NumeralPhrase[T]
 
 
 @dataclass(frozen=True)
-class NegativePhrase(_Phrase):
-    marker: Lexeme
-    complement: UnsignedNumeral
+@final
+class CounterPhrase(_Phrase[T]):
+    numeral: UnsignedNumeral[T]
+    counter: T
+
+    def __post_init__(self) -> None:
+        if self.numeral is None:
+            raise TypeError("expected a numeral before the counter")
+        _check_children(self.counter, self.numeral)
 
 
-LexicalTree = UnsignedNumeral | CounterPhrase | NegativePhrase
+@dataclass(frozen=True)
+@final
+class NegativePhrase(_Phrase[T]):
+    marker: T
+    complement: UnsignedNumeral[T]
+
+    def __post_init__(self) -> None:
+        if self.complement is None:
+            raise TypeError("expected a numeral after the negative marker")
+        _check_children(self.marker, self.complement)
+
+
+_Branch: TypeAlias = NumeralPhrase[T] | CounterPhrase[T] | NegativePhrase[T]
+Tree: TypeAlias = T | _Branch[T]
+LexicalTree: TypeAlias = Tree[Lexeme]
+RealisedTree: TypeAlias = Tree[WordForm]
+
+
+def _check_children(leaf: T, *children: UnsignedNumeral[T] | None) -> None:
+    """Check one level only. Frozen subtrees have already checked their children."""
+    if not isinstance(leaf, (Lexeme, WordForm)):
+        raise TypeError("expected a Japanese leaf")
+    for child in children:
+        if child is None:
+            continue
+        other = child.head if isinstance(child, NumeralPhrase) else child
+        if type(other) is not type(leaf):
+            raise TypeError("expected an unsigned numeral with the same leaf type")
 
 
 MINUS = Lexeme("−", "まいなす")
@@ -137,7 +213,7 @@ def express_one(unit: int, high: bool) -> bool:
     return unit in LARGE_UNITS or (high and unit == 1000)
 
 
-def _numeral(n: int, *, high: bool = False) -> UnsignedNumeral:
+def _numeral(n: int, *, high: bool = False) -> UnsignedNumeral[Lexeme]:
     if n < 10:
         return LEXICON[n]
     q, unit, r = _split(n)
@@ -177,7 +253,7 @@ CONTEXTS = {
 }
 
 
-def _with_final(phrase: UnsignedNumeral, kana: str) -> UnsignedNumeral:
+def _with_final(phrase: UnsignedNumeral[Lexeme], kana: str) -> UnsignedNumeral[Lexeme]:
     """Only the rightmost lexeme takes the counter-specific reading."""
     if isinstance(phrase, Lexeme):
         return replace(phrase, kana=kana)
@@ -186,7 +262,7 @@ def _with_final(phrase: UnsignedNumeral, kana: str) -> UnsignedNumeral:
     return replace(phrase, post_head=_with_final(phrase.post_head, kana))
 
 
-def has_whole_reading(numeral: UnsignedNumeral, spec: Context) -> bool:
+def has_whole_reading(numeral: UnsignedNumeral[Lexeme], spec: Context) -> bool:
     """A whole-word entry blocks the regular counter reading for the same numeral."""
     spelling = numeral.kanji
     return any(_numeral(n).kanji == spelling for n in spec.whole)
@@ -201,7 +277,7 @@ def whole_word(n: int, context: str) -> Lexeme:
     return Lexeme(spelling, reading, note=f"{spelling} has the whole-word reading {reading}.")
 
 
-def attach_counter(numeral: UnsignedNumeral, spec: Context) -> CounterPhrase:
+def attach_counter(numeral: UnsignedNumeral[Lexeme], spec: Context) -> CounterPhrase[Lexeme]:
     """Select the final reading from the last lexeme of a productive phrase."""
     last = numeral
     while isinstance(last, NumeralPhrase):
@@ -236,10 +312,10 @@ def generate(n: int, *, context: str = "number") -> Iterator[LexicalTree]:
 
 # 3. Linearisation and spelling. Sound changes leave the kanji untouched.
 
-def linearise(tree: _LexicalNode) -> tuple[Lexeme, ...]:
-    """Order the selected lexemes before applying any sound rules."""
+def linearise(tree: Tree[T]) -> tuple[T, ...]:
+    """Order either kind of leaf without changing its identity."""
     match tree:
-        case Lexeme():
+        case Lexeme() | WordForm():
             return (tree,)
         case NegativePhrase(marker, complement):
             return (marker, *linearise(complement))
@@ -250,10 +326,10 @@ def linearise(tree: _LexicalNode) -> tuple[Lexeme, ...]:
             suffix = linearise(post_head) if post_head is not None else ()
             return (*prefix, head, *suffix)
         case _:
-            raise TypeError("expected a Japanese lexical tree")
+            raise TypeError("expected a Japanese tree")
 
 
-def orthography(words: tuple[Lexeme, ...]) -> str:
+def orthography(words: tuple[T, ...]) -> str:
     return "".join(word.kanji for word in words)
 
 
@@ -326,6 +402,8 @@ class Surface:
 def realise(selection: tuple[Lexeme, ...] | Selection | LexicalTree) -> Surface:
     """Return surface kana and a record of the licensed boundary changes."""
     words = selection if isinstance(selection, tuple) else selection.words
+    if any(not isinstance(word, Lexeme) for word in words):
+        raise TypeError("realise expects lexical input, not completed word forms")
     parts = [word.kana for word in words]
     changes: list[Change] = []
     for i, (left, right) in enumerate(itertools.pairwise(words)):

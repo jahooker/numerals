@@ -1,9 +1,11 @@
 """Recognise Japanese numeral readings across scripts and counter contexts."""
 
 from collections.abc import Iterator
+from functools import lru_cache
 from typing import NamedTuple, Optional
 
 from ..parsing.recognition import flags
+from . import phonemic as ph
 from .realisation import (
     CONTEXTS,
     LARGE_UNITS,
@@ -26,64 +28,86 @@ from .realisation import (
 _HEADS = {LEXICON[unit]: unit for unit in UNITS}
 
 
-def _numeral_forms():
-    # Keep the two sides of a changed boundary separate. E.g. ろっ still
-    # supplies 6 and ぴゃく still supplies a scale. Re-realisation will check
-    # whether each variant is licensed by its actual neighbours.
-    kana = {word.kana: word for word in LEXICON.values()}
-    kanji = {word.kanji: word for word in LEXICON.values()}
-    for left in LEXICON.values():
-        for right in LEXICON.values():
-            a, b = realise((left, right)).parts
-            kana[a], kana[b] = left, right
-    return kana, kanji
-
-
-_KANA, _KANJI = _numeral_forms()
+_Models = tuple[ph.Analysis, ...]
+_KANJI: dict[str, tuple[Lexeme, ...]] = {w.kanji: (w,) for w in LEXICON.values()}
 # Each four-digit block has at most three digit-unit pairs and one digit.
 _MAX_PARTS = (len(LARGE_UNITS) + 1) * 7 + len(LARGE_UNITS)
 
 
-def _segments(text: str, forms: dict[str, Lexeme],
+def _parts(phrase: LexicalTree, models: _Models) -> Iterator[tuple[str, ...]]:
+    """Compile possible local forms. Only a complete tree can license them."""
+    if not models:
+        yield realise(phrase).parts
+    for model in models:
+        tree = ph.realise_tree(phrase, analysis=model)
+        yield tuple(w.kana for w in tree.words)
+
+
+@lru_cache(maxsize=5)
+def _numeral_forms(models: _Models) -> dict[str, tuple[Lexeme, ...]]:
+    # A spelling can suggest more than one lexeme. Keep all preimages.
+    forms: dict[str, tuple[Lexeme, ...]] = {}
+
+    def add(text: str, word: Lexeme) -> None:
+        entries = forms.get(text, ())
+        if word not in entries:
+            forms[text] = (*entries, word)
+
+    for word in LEXICON.values():
+        add(word.kana, word)
+    for left in LEXICON.values():
+        for unit in UNITS:
+            head = LEXICON[unit]
+            for a, b in _parts(NumeralPhrase(left, head), models):
+                add(a, left)
+                add(b, head)
+    return forms
+
+
+def _segments(text: str, forms: dict[str, tuple[Lexeme, ...]],
               budget: int = _MAX_PARTS) -> Iterator[list[Lexeme]]:
     if not text:
         yield []
         return
     if budget:
-        for form, word in forms.items():
+        for form, entries in forms.items():
             if text.startswith(form):
                 for tail in _segments(text[len(form):], forms, budget - 1):
-                    yield [word, *tail]
+                    for word in entries:
+                        yield [word, *tail]
 
 
-def _counter_readings(text: str, spec: Context) -> Iterator[list[Lexeme]]:
-    if text.endswith(spec.suffix.kana):
-        yield from _segments(text.removesuffix(spec.suffix.kana), _KANA)
-
-    # Only the final numeral touches the counter. Keep alternative readings
-    # here so they cannot overwrite ordinary forms or affect other contexts.
-    for n, word in LEXICON.items():
-        left = Lexeme(word.kanji, spec.final.get(n % 10, word.kana))
-        stem, ending = realise((left, spec.suffix)).parts
-        if stem == word.kana and ending == spec.suffix.kana:
-            continue
-        if text.endswith(stem + ending):
-            prefix = text.removesuffix(stem + ending)
-            for tokens in _segments(prefix, _KANA, _MAX_PARTS - 1):
-                yield [*tokens, word]
+@lru_cache(maxsize=64)
+def _endings(suffix: Lexeme, final: tuple[tuple[int, str], ...],
+             models: _Models) -> tuple[tuple[str, Lexeme], ...]:
+    # Cache only the pronunciation inputs. Context tables can change at runtime.
+    spec = Context(0, suffix, {}, dict(final))
+    endings: dict[tuple[str, Lexeme], None] = {}
+    for word in LEXICON.values():
+        phrase = attach_counter(word, spec)
+        for stem, ending in _parts(phrase, models):
+            if (stem, ending) != (word.kana, suffix.kana):
+                endings[stem + ending, word] = None
+    return tuple(endings)
 
 
-def _tokens(text: str, spec: Optional[Context], kanji: bool) -> Iterator[list[Lexeme]]:
+def _tokens(text: str, spec: Optional[Context], kanji: bool,
+            models: _Models) -> Iterator[list[Lexeme]]:
+    forms = _KANJI if kanji else _numeral_forms(models)
     if spec is None:
-        yield from _segments(text, _KANJI if kanji else _KANA)
-    elif kanji:
-        if text.endswith(spec.suffix.kanji):
-            yield from _segments(text.removesuffix(spec.suffix.kanji), _KANJI)
-    else:
-        yield from _counter_readings(text, spec)
+        yield from _segments(text, forms)
+        return
+    suffix = spec.suffix.kanji if kanji else spec.suffix.kana
+    if text.endswith(suffix):
+        yield from _segments(text.removesuffix(suffix), forms)
+    if not kanji:
+        for ending, word in _endings(spec.suffix, tuple(spec.final.items()), models):
+            if text.endswith(ending):
+                for prefix in _segments(text.removesuffix(ending), forms, _MAX_PARTS - 1):
+                    yield [*prefix, word]
 
 
-def _phrase(words: list[Lexeme], *, high: bool = False) -> UnsignedNumeral:
+def _phrase(words: list[Lexeme], *, high: bool = False) -> UnsignedNumeral[Lexeme]:
     """Read one block before a large unit, or one digit before a small unit."""
     head = max((w for w in words if w in _HEADS), key=_HEADS.__getitem__, default=None)
     if head is None:
@@ -108,7 +132,7 @@ def _phrase(words: list[Lexeme], *, high: bool = False) -> UnsignedNumeral:
     return NumeralPhrase(pre_head, head, post_head)
 
 
-def _phrases(text: str, name: str, written: bool) -> Iterator[LexicalTree]:
+def _phrases(text: str, name: str, written: bool, models: _Models) -> Iterator[LexicalTree]:
     """Recognise complete words and productive phrases independently."""
     spec = None if name == "number" else CONTEXTS[name]
     if spec is not None:
@@ -122,7 +146,7 @@ def _phrases(text: str, name: str, written: bool) -> Iterator[LexicalTree]:
     minus = MINUS.kanji if written else MINUS.kana
     negative = spec is None and text.startswith(minus)
     unsigned = text.removeprefix(minus) if negative else text
-    for tokens in _tokens(unsigned, spec, written):
+    for tokens in _tokens(unsigned, spec, written, models):
         if LEXICON[0] in tokens and (negative or len(tokens) != 1):
             continue
         try:
@@ -138,18 +162,48 @@ def _phrases(text: str, name: str, written: bool) -> Iterator[LexicalTree]:
             phrase = NegativePhrase(MINUS, numeral)
         else:
             phrase = numeral
-        if (phrase.kanji if written else realise(phrase).hiragana) == text:
-            yield phrase
+        yield phrase
 
 
 class JapaneseMatch(NamedTuple):
     phrase: LexicalTree
     context: str
     kanji: bool
+    derivations: tuple[ph.Derivation, ...] = ()
+
+
+def _verify(phrase: LexicalTree, text: str, name: str, written: bool,
+            models: _Models) -> Iterator[JapaneseMatch]:
+    if written and phrase.kanji != text:
+        return
+    if not models:
+        if written or realise(phrase).hiragana == text:
+            yield JapaneseMatch(phrase, name, written)
+        return
+
+    # Never accept the union of locally plausible pieces. A single model
+    # must account for the entire reading, with its actual grammatical joins.
+    readings: dict[str, list[ph.Derivation]] = {}
+    for model in models:
+        tree = ph.realise_tree(phrase, analysis=model)
+        kana = ph.hiragana(tree)
+        if written or kana == text:
+            readings.setdefault(kana, []).append(ph.Derivation(model, tree))
+    for explanations in readings.values():
+        yield JapaneseMatch(phrase, name, written, tuple(explanations))
 
 
 def candidates(text: str, *, context: Optional[str] = None,
-               kanji: Optional[bool] = None) -> Iterator[JapaneseMatch]:
+               kanji: Optional[bool] = None,
+               analysis: Optional[str] = None) -> Iterator[JapaneseMatch]:
+    """Omit analysis for the original kana path, or select one model or all."""
+    models: _Models = ()
+    if analysis is not None:
+        if not isinstance(analysis, str):
+            raise TypeError("analysis must be a string")
+        models = tuple(m for m in ph.ANALYSES if analysis in (m, "all"))
+        if not models:
+            raise ValueError(f"unknown phonemic analysis {analysis!r}")
     contexts = ("number", *CONTEXTS)
     if context is not None:
         if not isinstance(context, str):
@@ -159,5 +213,5 @@ def candidates(text: str, *, context: Optional[str] = None,
         contexts = (context,)
     for written in flags(kanji, "kanji"):
         for name in contexts:
-            for phrase in _phrases(text, name, written):
-                yield JapaneseMatch(phrase, name, written)
+            for phrase in _phrases(text, name, written, models):
+                yield from _verify(phrase, text, name, written, models)
