@@ -142,6 +142,40 @@ class InverseTests(unittest.TestCase):
                 result, = parse_all(text, "ja")
                 self.assertEqual(result.value, n)
 
+    def test_register_dai_after_import(self):
+        machines = ja.Context(ja.LIMIT - 1, ja.Lexeme("台", "だい"), {}, {})
+        with patch.dict(ja.CONTEXTS, machines=machines):
+            for n, kana, kanji in [(2, "にだい", "二台"), (600, "ろっぴゃくだい", "六百台")]:
+                result = ja.analyse(n, context="machines")
+                self.assertEqual(result.realised_tree.counter.phonemes, "dai")
+                self.assertEqual(ja.spell(n, context="machines"), kana)
+                self.assertEqual(result.kanji, kanji)
+                for text in (kana, kanji):
+                    self.assertEqual(parse(text, "ja"), result.tree)
+                    self.assertEqual(parse(text, "ja", context="machines"), result.tree)
+            for text in ("六百", "ろっぴゃく"):
+                self.assertEqual(parse(text, "ja"), ja.analyse(600).tree)
+        self.assertEqual(parse_all("にだい", "ja"), ())
+
+    def test_unsupported_custom_reading_does_not_block_other_matches(self):
+        unknown = ja.Context(10, ja.Lexeme("例", "☆"), {}, {})
+        with patch.dict(ja.CONTEXTS, unknown=unknown):
+            for text in ("六百", "ろっぴゃく", "六百本", "ろっぴゃっぽん"):
+                self.assertEqual(parse(text, "ja"), ja.analyse(600).tree)
+            self.assertEqual(parse_all("に☆", "ja"), ())
+            with self.assertRaisesRegex(ValueError, "Unsupported kana"):
+                parse("に☆", "ja", context="unknown")
+            with self.assertRaisesRegex(ValueError, "Unsupported kana"):
+                ja.spell(2, context="unknown")
+
+    def test_unsupported_variant_does_not_hide_a_valid_sibling(self):
+        sample = ja.Context(10, ja.Lexeme("枚", "まい"), {}, {2: ("☆", None)})
+        with patch.dict(ja.CONTEXTS, sample=sample):
+            self.assertEqual(parse("にまい", "ja"), ja.analyse(2).tree)
+            self.assertEqual(parse("二枚", "ja"), ja.analyse(2).tree)
+            sample.final[2] = "ふた"
+            self.assertEqual(parse("ふたまい", "ja"), ja.analyse(2).tree)
+
     def test_dynamic_counter_collisions_and_cache_keys(self):
         spec = ja.Context(3, ja.Lexeme("枚", "まい"), {1: "にまい"}, {3: "に"})
         with patch.dict(ja.CONTEXTS, sample=spec):

@@ -6,6 +6,7 @@ from typing import NamedTuple, Optional
 
 from ..parsing.recognition import flags
 from . import phonemic as ph
+from ._phonemic_kana import UnsupportedReading
 from .realisation import (
     CONTEXTS,
     LARGE_UNITS,
@@ -66,9 +67,18 @@ def _segments(text: str, forms: dict[str, tuple[Lexeme, ...]],
                         yield [word, *tail]
 
 
+def _readings(phrase: LexicalTree, *, strict: bool) -> Iterator[RealisedTree]:
+    """An unsupported extension must not hide other candidate readings."""
+    try:
+        yield from ph.realise_trees(phrase)
+    except UnsupportedReading:
+        if strict:
+            raise
+
+
 @lru_cache(maxsize=64)
 def _endings(
-    suffix: Lexeme, final: tuple[tuple[int, FinalReading], ...],
+    suffix: Lexeme, final: tuple[tuple[int, FinalReading], ...], *, strict: bool,
 ) -> tuple[tuple[str, Lexeme], ...]:
     """Index both edges of the final numeral, e.g. ひゃっ, びゃっ and ぴゃっ."""
     spec = Context(0, suffix, {}, dict(final))
@@ -81,20 +91,20 @@ def _endings(
             stems.extend(NumeralPhrase(left, word) for left in LEXICON.values())
         for stem in stems:
             for phrase in attach_counter(stem, spec):
-                for tree in ph.realise_trees(phrase):
+                for tree in _readings(phrase, strict=strict):
                     last, counter = tree.words[-2:]
                     endings[last.kana + counter.kana, word] = None
     return tuple(endings)
 
 
-def _tokens(text: str, spec: Optional[Context], kanji: bool) -> Iterator[list[Lexeme]]:
+def _tokens(text: str, spec: Optional[Context], kanji: bool, *, strict: bool) -> Iterator[list[Lexeme]]:
     if spec is None:
         yield from _segments(text, _KANJI if kanji else _numeral_forms())
     elif kanji:
         if text.endswith(spec.suffix.kanji):
             yield from _segments(text.removesuffix(spec.suffix.kanji), _KANJI)
     else:
-        for ending, word in _endings(spec.suffix, tuple(spec.final.items())):
+        for ending, word in _endings(spec.suffix, tuple(spec.final.items()), strict=strict):
             if text.endswith(ending):
                 for prefix in _segments(text.removesuffix(ending), _numeral_forms(), _MAX_PARTS - 1):
                     yield [*prefix, word]
@@ -125,7 +135,7 @@ def _phrase(words: list[Lexeme], *, high: bool = False) -> UnsignedNumeral[Lexem
     return NumeralPhrase(pre_head, head, post_head)
 
 
-def _phrases(text: str, name: str, written: bool) -> Iterator[LexicalTree]:
+def _phrases(text: str, name: str, written: bool, *, strict: bool) -> Iterator[LexicalTree]:
     """Recognise complete words and productive phrases independently."""
     spec = None if name == "number" else CONTEXTS[name]
     if spec is not None:
@@ -139,7 +149,7 @@ def _phrases(text: str, name: str, written: bool) -> Iterator[LexicalTree]:
     minus = MINUS.kanji if written else MINUS.kana
     negative = spec is None and text.startswith(minus)
     unsigned = text.removeprefix(minus) if negative else text
-    for tokens in _tokens(unsigned, spec, written):
+    for tokens in _tokens(unsigned, spec, written, strict=strict):
         if LEXICON[0] in tokens and (negative or len(tokens) != 1):
             continue
         try:
@@ -176,9 +186,10 @@ def candidates(text: str, *, context: Optional[str] = None,
         contexts = (context,)
     for written in flags(kanji, "kanji"):
         for name in contexts:
-            for phrase in _phrases(text, name, written):
+            strict = context is not None or name == "number"
+            for phrase in _phrases(text, name, written, strict=strict):
                 if written and phrase.kanji != text:
                     continue
-                for tree in ph.realise_trees(phrase):
+                for tree in _readings(phrase, strict=strict):
                     if written or ph.hiragana(tree) == text:
                         yield JapaneseMatch(phrase, name, written, tree)

@@ -222,8 +222,15 @@ class PhonemicTests(unittest.TestCase):
             self.assertEqual([s for _, s in form.numeral.head.steps], trace)
             self.assertEqual(form.counter.phonemes, "poN")
 
+    def test_each_mora_has_a_reversible_spelling(self):
+        for form, kana in codec.KANA.items():
+            with self.subTest(kana=kana):
+                self.assertEqual(codec.read(kana).form, form)
+                self.assertEqual(codec.morae(form), (form,))
+                self.assertEqual(codec.spell(form), kana)
+
     def test_counter_kana_round_trip(self):
-        for kana, expected in [("ほん", "hoN"), ("ぼん", "boN"), ("ぽん", "poN"),
+        for kana, expected in [("だい", "dai"), ("りょう", "ryoo"), ("ほん", "hoN"), ("ぼん", "boN"), ("ぽん", "poN"),
                                ("ぴゃっ", "pyaQ"), ("じっ", "ziQ"), ("ちょう", "tyoo"), ("とお", "too")]:
             reading = codec.read(kana)
             self.assertEqual(reading.form, expected)

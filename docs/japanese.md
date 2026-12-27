@@ -366,4 +366,26 @@ assert japanese.spell(4, context="sheets") == "よんまい"
 assert japanese.spell(600, context="sheets") == "ろっぴゃくまい"
 ```
 
+The same mechanism works for 台 (だい). This example registers the
+counter temporarily and checks generation and recognition in both scripts.
+
+```pycon
+>>> from unittest.mock import patch
+>>> from numerals import japanese as ja, parse
+>>> machines = ja.Context(ja.LIMIT - 1, ja.Lexeme("台", "だい"), {}, {})
+>>> with patch.dict(ja.CONTEXTS, machines=machines):
+...     print(ja.spell(2, context="machines"))
+...     print(parse("にだい", "ja") == parse("二台", "ja"))
+...     print(parse("ろっぴゃく", "ja") == parse("六百", "ja"))
+にだい
+True
+True
+
+```
+
+The kana adapter covers ordinary hiragana and combinations with small
+ゃ, ゅ and ょ. When searching all contexts, the parser skips individual
+readings it cannot decode. Requesting the affected context explicitly
+exposes the error, as does generating the unsupported reading.
+
 For a counter with sound changes, test a productive form, a compound ending in the same digit, and a nearby form where the change must be absent. Check that the [kana adapter](../numerals/japanese/_phonemic_kana.py) covers each new mora. If a word can change at both ends, test the two contributions separately and together.
