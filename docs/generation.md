@@ -190,7 +190,7 @@ or `spell` when starting from an integer.
 >>> spell(chosen, "en")
 'fifteen hundred'
 >>> spell(-1501, "en", preference=prefer_hundreds, ordinal=True)
-'negative fifteen hundred and first'
+'minus fifteen hundred and first'
 >>> spell(10**9, "es", preference=prefer_largest_unit)
 'un millardo'
 >>> spell(1521, "en", preference=prefer_fewest_lexemes("en"))

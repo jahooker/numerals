@@ -139,7 +139,7 @@ class Writer:
                  fuse_score: bool = False,
                  two_part_strategy: Optional[TwoPartStrategy] = None,
                  join_strategy: Optional[JoinStrategy] = None,
-                 negative_strategy: Callable[[str], str] = negative,
+                 negative_strategy: Callable[[str], str] = minus,
                  preference: Optional[Preference] = None,
                  reading_preference: Optional[ReadingPreference] = None):
         '''
@@ -157,7 +157,7 @@ class Writer:
             e.g. "one hundred and eighteen" vs "one hundred eighteen"
             Shall return an iterable of strings.
 
-        `negative_strategy`: How to handle negative numbers.
+        `negative_strategy`: Use `minus` by default or pass `negative` for the adjective.
 
         `preference`: Rank phrases by their arithmetic interpretations.
 

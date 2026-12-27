@@ -264,7 +264,7 @@ class Constituents(unittest.TestCase):
 
     def test_explicit_signs_preserve_the_word_and_determine_the_value(self):
         self.assertEqual(next(generate(1)), ONE)
-        self.assertEqual(next(generate(-1)), ModifiedNumeral(NEGATIVE, ONE))
+        self.assertEqual(next(generate(-1)), SignPhrase(MINUS, ONE))
         for marker, text, value, syllables in [
             (POSITIVE, "positive one", 1, 4), (PLUS, "plus one", 1, 2),
             (NEGATIVE, "negative one", -1, 4), (MINUS, "minus one", -1, 3),

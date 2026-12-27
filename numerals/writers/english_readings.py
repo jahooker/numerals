@@ -15,7 +15,7 @@ from ..english.generation import (
 )
 from ..english.lexicon import (
     DIGIT_NAMES,
-    NEGATIVE,
+    MINUS,
     Lexeme,
 )
 from ..english.realisation import lexeme_count, syllable_count
@@ -128,7 +128,7 @@ def alternatives(ordinary: Expr) -> Iterator[Expr]:
             yield tree
 
 
-def analyses(n: int, *, scale: type[Scale] = ShortScale, marker: Lexeme = NEGATIVE,
+def analyses(n: int, *, scale: type[Scale] = ShortScale, marker: Lexeme = MINUS,
              divide: Divide = divmod, choose: ChooseUnit = largest_unit,
              context: str = "number") -> Iterator[tuple[Numeral, Expr]]:
     """Project each generated phrase for callers that inspect or rank arithmetic."""

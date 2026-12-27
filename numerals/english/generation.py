@@ -8,7 +8,7 @@ from .lexicon import (
     DIGITS,
     DOZEN,
     GROUP_HEADS,
-    NEGATIVE,
+    MINUS,
     NEGATIVE_MARKERS,
     ONE,
     SCORE,
@@ -172,8 +172,8 @@ def _candidates(n: int, scale: type[Scale], negative: Lexeme, divide: Divide,
 
 def generate(n: int, *, scale: type[Scale] = ShortScale, context: str = "number",
              marker: Optional[Lexeme] = None) -> Iterator[Numeral]:
-    """Choose an explicit sign or adjective, defaulting to 'negative' only for n < 0."""
-    yield from _candidates(n, scale, NEGATIVE, divmod, largest_unit, context=context,
+    """Choose an explicit sign or adjective, defaulting to 'minus' only for n < 0."""
+    yield from _candidates(n, scale, MINUS, divmod, largest_unit, context=context,
                            variants=True, marker=marker)
 
 

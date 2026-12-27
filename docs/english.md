@@ -422,10 +422,10 @@ These constructors replace the former English `SignedPhrase`.
 [1, 1, -1, -1]
 >>> all(recognise(english.realise(p), "en") == (p,) for p in phrases)
 True
->>> minus, = english.generate(-1, marker=MINUS)
+>>> minus, = english.generate(-1)
 >>> minus.head == MINUS and minus.complement == ONE
 True
->>> modified, = english.generate(-1)
+>>> modified, = english.generate(-1, marker=NEGATIVE)
 >>> modified.head == ONE and modified.adjective == NEGATIVE
 True
 >>> english.interpret(minus) == english.interpret(modified)
@@ -435,8 +435,12 @@ True
 
 ```
 
-By default, `english.generate` leaves positive numbers unsigned and uses
-*negative* for negative numbers.
+English spells `Pos` and `Neg` with *plus* and *minus* by default.
+For example, `Pos(Neg(Atom(2)))` gives *plus minus two*.
+To use *negative*, pass `marker=NEGATIVE` to `english.generate` or
+construct `Writer(negative_strategy=english.negative)`.
+
+By default, `english.generate` leaves positive integers unsigned.
 Integer generation supplies at most one marker.
 For nonzero numbers, an explicit `marker` must agree with the integer.
 [Zero](parsing.md#signed-zero) allows either polarity and defaults to *zero*.
@@ -552,7 +556,7 @@ Both styles can select the same lexical tree and punctuate it differently.
 joining strategy supplies punctuation and conjunctions.
 
 ```pycon
->>> from numerals.english import LongScale, Writer, asyndeton, minus
+>>> from numerals.english import LongScale, Writer, asyndeton, negative
 >>> from numerals import analyse
 >>> writer = Writer(two_part_strategy=Writer.tens_first)
 >>> result = analyse(1521, "en")
@@ -567,9 +571,9 @@ True
 >>> result.text
 'one thousand five hundred and twenty-one'
 >>> custom = Writer(scale=LongScale, two_part_strategy=Writer.tens_first,
-...                 join_strategy=asyndeton, negative_strategy=minus)
+...                 join_strategy=asyndeton, negative_strategy=negative)
 >>> custom.cardinal(-(10**12 + 21))
-'minus one billion twenty-one'
+'negative one billion twenty-one'
 
 ```
 
@@ -624,7 +628,7 @@ An unknown word raises `ValueError` when its syllables are counted.
 >>> writer.cardinal(2000)
 'twenty hundred'
 >>> tuple(writer.parts(-2000, vocabulary_item_choice_function=Writer.default_choice_function))
-('negative two thousand',)
+('minus two thousand',)
 
 ```
 

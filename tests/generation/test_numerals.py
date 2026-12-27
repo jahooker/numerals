@@ -222,8 +222,8 @@ class EnglishLexicalisation(unittest.TestCase):
 
     def test_phrase_structure_and_sign(self):
         lex = english.Lexeme
-        expected = english.ModifiedNumeral(
-            lex("negative"),
+        expected = english.SignPhrase(
+            lex("minus"),
             english.NumeralPhrase(
                 pre_head=lex("one"),
                 head=lex("thousand"),
@@ -237,7 +237,7 @@ class EnglishLexicalisation(unittest.TestCase):
         result = analyse(-1521, "en", ordinal=True)
         self.assertEqual(result.lexical_tree, english.OrdinalPhrase(expected))
         self.assertEqual(result.tree, compose(-1521, EN))
-        self.assertEqual(result.text, "negative one thousand five hundred and twenty-first")
+        self.assertEqual(result.text, "minus one thousand five hundred and twenty-first")
 
     def test_factorisation_changes_the_head(self):
         tree = compose(1500, EN)
@@ -283,7 +283,7 @@ class English(unittest.TestCase):
         self.assertEqual(spell(first, "en"), "one thousand five hundred")
         self.assertEqual(spell(second, "en"), "fifteen hundred")
         self.assertEqual(spell(as_hundreds(compose(-1905, EN)), "en"),
-                         "negative nineteen hundred and five")
+                         "minus nineteen hundred and five")
         for n in (999, 10_000):
             with self.assertRaises(ValueError):
                 as_hundreds(compose(n, EN))
@@ -293,7 +293,7 @@ class English(unittest.TestCase):
                             (21, "twenty-first"), (80, "eightieth"),
                             (200, "two hundredth"), (201, "two hundred and first"),
                             (21_000, "twenty-one thousandth"),
-                            (-102, "negative one hundred and second")]:
+                            (-102, "minus one hundred and second")]:
             self.assertEqual(spell(n, "en", ordinal=True), expected)
         self.assertIn("one → first", analyse(21, "en", ordinal=True).explain())
 

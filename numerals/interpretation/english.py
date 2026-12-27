@@ -15,7 +15,6 @@ from ..english.lexicon import (
     GROUP_SIZES,
     MINUS,
     MYRIAD,
-    NEGATIVE,
     NEGATIVE_MARKERS,
     PLUS,
     SCORE,
@@ -134,7 +133,7 @@ def counting_unit(tree: int | Expr) -> Optional[int]:
     return None
 
 
-def signed_phrase(sign: Pos | Neg, body: Numeral, negative: Lexeme = NEGATIVE) -> Numeral:
+def signed_phrase(sign: Pos | Neg, body: Numeral, negative: Lexeme = MINUS) -> Numeral:
     """Only the innermost sign can be realised as an adjective."""
     if isinstance(body, (NumeralPhrase, HalfPhrase, PostposedHalfPhrase)) and body.head in COUNTING_HEADS:
         raise ValueError("expected an unsigned count")

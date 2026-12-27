@@ -167,7 +167,7 @@ class Halving(unittest.TestCase):
 
     def test_scale_halves_are_cardinal_alternatives(self):
         for n, text in [(2500, "two and a half thousand"), (500_000, "half a million"),
-                        (-2_500_000, "negative two and a half million")]:
+                        (-2_500_000, "minus two and a half million")]:
             result = analyse(n, "en", preference=prefer_halves)
             self.assertEqual(result.text, text)
             self.assertEqual(spell(n, "en", context="number", preference=prefer_halves), text)

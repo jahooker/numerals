@@ -170,8 +170,7 @@ class SignConstructions(unittest.TestCase):
                                          (spanish, spanish.POSITIVO, spanish.NEGATIVO)):
             one = lang.ONE
             self.assertEqual(list(lang.generate(1)), [one])
-            default = lang.ModifiedNumeral(negative, one) if lang is english else lang.SignPhrase(lang.MINUS, one)
-            self.assertEqual(list(lang.generate(-1)), [default])
+            self.assertEqual(list(lang.generate(-1)), [lang.SignPhrase(lang.MINUS, one)])
             for n, operator, adjective in ((1, lang.PLUS, positive), (-1, lang.MINUS, negative)):
                 self.assertEqual(list(lang.generate(n, marker=operator)), [lang.SignPhrase(operator, one)])
                 self.assertEqual(list(lang.generate(n, marker=adjective)), [lang.ModifiedNumeral(adjective, one)])

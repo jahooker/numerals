@@ -241,16 +241,30 @@ assert 'numerals.japanese.parsing' not in sys.modules
 
     def test_negative_zero_as_an_explicit_expression(self):
         tree = Neg(Atom(0))
-        for writer, text in ((english.Writer(), "negative zero"),
-                             (english.Writer(negative_strategy=english.minus), "minus zero"),
+        for writer, text in ((english.Writer(), "minus zero"),
+                             (english.Writer(negative_strategy=english.negative), "negative zero"),
                              (spanish.Writer(), "menos cero"),
                              (spanish.Writer(menos_or_negativo="negativo"), "cero negativo")):
             self.assertEqual(writer.spell(tree), text)
             self.assertEqual(writer.analyse(tree).tree, tree)
-        self.assertEqual(english.spell(tree, ordinal=True), "negative zeroth")
+        self.assertEqual(english.spell(tree, ordinal=True), "minus zeroth")
         self.assertEqual(parse("negative zeroth", "en"), tree)
         with self.assertRaises(ValueError):
             english.spell(tree, context="things")
+
+    def test_default_english_signs_and_explicit_adjectives(self):
+        tree = Neg(Atom(2))
+        minus, = recognise("minus two", "en")
+        adjective, = recognise("negative two", "en")
+        self.assertEqual(english.lexicalise(tree), minus)
+        self.assertEqual(english.analyse(tree).lexical_tree, minus)
+        self.assertEqual(english.analyse(-2).lexical_tree, minus)
+        self.assertEqual(english.spell(Pos(tree)), "plus minus two")
+        writer = english.Writer(negative_strategy=english.negative)
+        self.assertEqual(writer.analyse(tree).lexical_tree, adjective)
+        self.assertEqual(writer.spell(Pos(tree)), "plus negative two")
+        self.assertEqual(english.realise(adjective), "negative two")
+        self.assertEqual(parse("negative two", "en"), parse("minus two", "en"))
 
     def test_nested_zero_preserves_signs(self):
         for code, text in (("en", "plus minus negative zero"), ("es", "más menos cero negativo")):
@@ -364,6 +378,7 @@ assert 'numerals.japanese.parsing' not in sys.modules
     def test_ordinal_recognition_matches_writer_analysis(self):
         for text, cardinal in [("twenty-second", "twenty-two"),
                                ("fifteen hundredth", "fifteen hundred"),
+                               ("minus twenty-first", "minus twenty-one"),
                                ("negative twenty-first", "negative twenty-one")]:
             with self.subTest(text=text):
                 base, = recognise(cardinal, "en")
@@ -373,7 +388,9 @@ assert 'numerals.japanese.parsing' not in sys.modules
                 self.assertEqual(parse(text, "en"), parse(cardinal, "en"))
                 result, = parse_all(text, "en")
                 self.assertEqual(result.lexical_tree, ordinal)
-                self.assertEqual(result, analyse(result.tree, "en", ordinal=True))
+                strategy = english.negative if isinstance(base, english.ModifiedNumeral) else english.minus
+                writer = english.Writer(negative_strategy=strategy)
+                self.assertEqual(result, writer.analyse(result.tree, ordinal=True))
 
     def test_spanish_parses_share_a_lexical_tree(self):
         expected = analyse(21_021, "es").lexical_tree

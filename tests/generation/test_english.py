@@ -9,6 +9,7 @@ from numerals.english import (
     Writer,
     asyndeton,
     minus,
+    negative,
     nwise_from_back,
     polysyndeton,
     syndeton,
@@ -41,7 +42,7 @@ class SharedEnglishGrammar(unittest.TestCase):
         self.assertEqual(self.writer.ordinal(0), "zeroeth")
         self.assertEqual(spell(0, "en", ordinal=True), "zeroth")
         for n, expected in [(12, "twelfth"), (21, "twenty-first"), (80, "eightieth"),
-                            (-102, "negative one hundred and second"), (1000, "one thousandth")]:
+                            (-102, "minus one hundred and second"), (1000, "one thousandth")]:
             self.assertEqual(self.writer.ordinal(n), expected)
             self.assertEqual(spell(n, "en", ordinal=True), expected)
         inverted = Writer(two_part_strategy=Writer.tens_last)
@@ -192,11 +193,11 @@ class EnglishNumbers(unittest.TestCase):
         self.assertEqual(list(nwise_from_back('12005', step=3)), ['12', '005'])
 
     def test_negative_sign_applies_once(self):
-        self.assertEqual(self.writer.bunched(-123), 'negative one two three')
-        self.assertEqual(self.writer.bunched(-1901, step=2), 'negative nineteen oh one')
-        writer = Writer(two_part_strategy=Writer.tens_first, negative_strategy=minus)
-        self.assertEqual(writer.bunched('-0012', step=2), 'minus oh oh twelve')
-        self.assertEqual(writer.cardinal(-15), 'minus fifteen')
+        self.assertEqual(self.writer.bunched(-123), 'minus one two three')
+        self.assertEqual(self.writer.bunched(-1901, step=2), 'minus nineteen oh one')
+        writer = Writer(two_part_strategy=Writer.tens_first, negative_strategy=negative)
+        self.assertEqual(writer.bunched('-0012', step=2), 'negative oh oh twelve')
+        self.assertEqual(writer.cardinal(-15), 'negative fifteen')
 
     def test_invalid_groups(self):
         for options in ({'step': 0}, {'step': -1}, {'start': -1}):

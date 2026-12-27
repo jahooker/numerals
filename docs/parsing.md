@@ -128,7 +128,7 @@ Omitted options are inferred. Supply the same options as for `spell` to narrow t
 ```pycon
 >>> tree = parse("negative twenty-first", "en")
 >>> spell(tree, "en", ordinal=True)
-'negative twenty-first'
+'minus twenty-first'
 >>> parse("one and twenty", "en") == parse("twenty-one", "en")
 True
 >>> parse("veintiún mil veintiuno", "es") == compose(21_021, ES)
@@ -274,7 +274,8 @@ True
 
 ```
 
-When spelling a `Pos` expression, the writers use *plus* and *más*.
+English defaults to *plus* for `Pos` and *minus* for `Neg`.
+Spanish defaults to *más* and *menos* respectively.
 To reproduce the wording, realise the recognised lexical tree.
 Generating from an integer supplies at most one marker, so the list of readings stays finite.
 As with other recursive trees, Python's recursion limit constrains how deeply signs can nest.
@@ -286,13 +287,13 @@ Compare the phrase, its arithmetic expression and its integer value.
 
 ```pycon
 >>> from numerals import english as en
->>> result, = parse_all("minus zero", "en")
->>> result.lexical_tree == en.SignPhrase(en.MINUS, en.ZERO)
+>>> result, = parse_all("negative zero", "en")
+>>> result.lexical_tree == en.ModifiedNumeral(en.NEGATIVE, en.ZERO)
 True
 >>> result.tree == Neg(Atom(0)) == parse("cero negativo", "es")
 True
 >>> en.realise(result.lexical_tree), en.spell(result.tree), en.spell(result.value)
-('minus zero', 'negative zero', 'zero')
+('negative zero', 'minus zero', 'zero')
 >>> parse("plus zero", "en") == parse("cero positivo", "es") == Pos(Atom(0))
 True
 >>> parse("zero", "en") == parse("cero", "es") == Atom(0)

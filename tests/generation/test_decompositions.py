@@ -104,7 +104,7 @@ class Selection(unittest.TestCase):
 
     def test_preference_ranks_signed_trees_before_realisation(self):
         self.assertEqual(spell(-1501, "en", preference=prefer_hundreds, ordinal=True),
-                         "negative fifteen hundred and first")
+                         "minus fifteen hundred and first")
         self.assertEqual(spell(1521, "en", preference=prefer_hundreds, inverted=True),
                          "fifteen hundred and one and twenty")
         self.assertEqual(spell(1500, "en", preference=prefer_largest_unit),
@@ -122,7 +122,7 @@ class Selection(unittest.TestCase):
         result = analyse(-1500, "en", preference=score)
         self.assertEqual(seen, list(decompositions(-1500, "en")))
         self.assertIs(result.tree, seen[-1])
-        self.assertEqual(result.text, "negative one and a half thousand")
+        self.assertEqual(result.text, "minus one and a half thousand")
 
     def test_fewest_lexemes_counts_conjunctions_and_compound_parts(self):
         score = prefer_fewest_lexemes("en")
@@ -184,7 +184,7 @@ class WriterPreferences(unittest.TestCase):
         writer = Writer(scale=Restricted, two_part_strategy=Writer.tens_first,
                         preference=prefer_hundreds)
         self.assertEqual(writer.cardinal(2000), "two thousand")
-        self.assertEqual(writer.cardinal(-1500), "negative one thousand and five hundred")
+        self.assertEqual(writer.cardinal(-1500), "minus one thousand and five hundred")
         self.assertEqual(writer.cardinal(3000), "thirty hundred")
 
     def test_fewest_lexemes_uses_the_writers_scale(self):
@@ -196,14 +196,14 @@ class WriterPreferences(unittest.TestCase):
         score = prefer_fewest_lexemes("en")
         writer = Writer(scale=Blocks, two_part_strategy=Writer.tens_first, preference=score)
         self.assertEqual(writer.cardinal(1500), "fifteen hundred")
-        self.assertEqual(writer.cardinal(-1501), "negative fifteen hundred and one")
+        self.assertEqual(writer.cardinal(-1501), "minus fifteen hundred and one")
         self.assertEqual(writer.cardinal(2000), "one pair")
         self.assertEqual(spell(1500, "en", preference=score), "fifteen hundred")
 
     def test_preference_persists_and_explicit_head_wins(self):
         writer = Writer(two_part_strategy=Writer.tens_first, preference=prefer_hundreds)
         self.assertEqual(writer.cardinal(1500), "fifteen hundred")
-        self.assertEqual(writer.ordinal(-2001), "negative twenty hundred and first")
+        self.assertEqual(writer.ordinal(-2001), "minus twenty hundred and first")
         self.assertEqual(writer.lexicalise(1521), analyse(1521, "en", preference=prefer_hundreds).lexical_tree)
         parts = writer.parts(1500, vocabulary_item_choice_function=Writer.default_choice_function)
         self.assertEqual(tuple(parts), ("one thousand", "five hundred"))
