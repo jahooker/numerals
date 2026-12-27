@@ -204,8 +204,56 @@ assert 'numerals.japanese.parsing' not in sys.modules
         self.assertEqual(result.tree, parse(result.text, "es"))
         self.assertIn(result, parse_all(result.text, "es", menos_or_negativo="negativo"))
         self.assertFalse(parse_all(result.text, "es", menos_or_negativo="menos"))
-        for invalid in ("negativo menos uno", "uno negativa", "una negativo", "cero negativo"):
+        for invalid in ("negativo menos uno", "uno negativa", "una negativo", "cero menos"):
             self.assertFalse(parse_all(invalid, "es"), invalid)
+
+    def test_signed_zero_round_trips(self):
+        zero = Atom(0)
+        for lang, code, positive, negative, forms in (
+            (english, "en", english.POSITIVE, english.NEGATIVE,
+             ("zero", "plus zero", "minus zero", "positive zero", "negative zero")),
+            (spanish, "es", spanish.POSITIVO, spanish.NEGATIVO,
+             ("cero", "más cero", "menos cero", "cero positivo", "cero negativo")),
+        ):
+            cases = (
+                (None, lang.ZERO, zero),
+                (lang.PLUS, lang.SignPhrase(lang.PLUS, lang.ZERO), zero),
+                (lang.MINUS, lang.SignPhrase(lang.MINUS, lang.ZERO), Neg(zero)),
+                (positive, lang.ModifiedNumeral(positive, lang.ZERO), zero),
+                (negative, lang.ModifiedNumeral(negative, lang.ZERO), Neg(zero)),
+            )
+            for text, (marker, phrase, expression) in zip(forms, cases, strict=True):
+                with self.subTest(text=text):
+                    self.assertEqual(list(lang.generate(0, marker=marker)), [phrase])
+                    self.assertEqual(lang.realise(phrase), text)
+                    self.assertEqual(recognise(text, code), (phrase,))
+                    result, = parse_all(text, code)
+                    self.assertEqual(result.lexical_tree, phrase)
+                    self.assertEqual(result.tree, expression)
+                    self.assertEqual(result.value, 0)
+            self.assertEqual(list(lang.decompositions(0)), [zero])
+            self.assertEqual(lang.spell(0), forms[0])
+            self.assertEqual(lang.interpret(lang.lexicalise(Neg(zero))), Neg(zero))
+            self.assertEqual(lang.interpret(lang.analyse(Neg(zero)).lexical_tree), Neg(zero))
+
+    def test_negative_zero_as_an_explicit_expression(self):
+        tree = Neg(Atom(0))
+        for writer, text in ((english.Writer(), "negative zero"),
+                             (english.Writer(negative_strategy=english.minus), "minus zero"),
+                             (spanish.Writer(), "menos cero"),
+                             (spanish.Writer(menos_or_negativo="negativo"), "cero negativo")):
+            self.assertEqual(writer.spell(tree), text)
+            self.assertEqual(writer.analyse(tree).tree, tree)
+        self.assertEqual(english.spell(tree, ordinal=True), "negative zeroth")
+        self.assertEqual(parse("negative zeroth", "en"), tree)
+        with self.assertRaises(ValueError):
+            english.spell(tree, context="things")
+
+    def test_nested_zero_preserves_negations(self):
+        for code, text in (("en", "plus minus negative zero"), ("es", "más menos cero negativo"),
+                           ("es", "menos menos cero")):
+            self.assertEqual(parse(text, code), Neg(Neg(Atom(0))))
+        self.assertEqual(parse("plus minus zero", "en"), Neg(Atom(0)))
 
     def test_recursive_signs_preserve_scope_and_wording(self):
         for lang, code, adjective, forms in (
@@ -504,12 +552,12 @@ class Rejection(unittest.TestCase):
                     "twenty-first thousand", "one and twentieth", "half a thousandth",
                     "one and a half thousandth", "one dozen and first",
                     "fifteen hundred thousand", "one two", "twenty--one",
-                    "zero hundred", "negative zero", "negative negative one",
-                    "positive zero", "plus minus zero", "minus plus", "plus", "positive a dozen",
+                    "zero hundred", "negative zero hundred", "negative negative one",
+                    "positive minus zero", "minus plus", "plus", "positive a dozen",
                     "one million one million", "seven cats", "one " * 5000]),
             ("es", ["ciento", "cien uno", "un mil", "uno millón", "dos millón",
                     "un millones", "veintiuno mil", "treinta uno", "veintiun mil",
-                    "doscientas veintiún", "mil mil", "menos cero", "menos menos cero", "menos más"]),
+                    "doscientas veintiún", "mil mil", "menos cero mil", "negativo menos cero", "menos más"]),
             ("ja", ["一十", "万", "百百", "十百", "千万円", "一万万", "まいなすれい",
                     "さんせん", "ろくひゃく", "よんびゃく", "じゅうさい歳", "いちにん",
                     "にじゅっさい", "いちふん", "十三月", "零人", "−三歳", "一" * 5000]),

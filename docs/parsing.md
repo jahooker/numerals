@@ -266,6 +266,41 @@ To reproduce the wording, realise the recognised lexical tree.
 Generating from an integer supplies at most one marker, so the list of readings stays finite.
 As with other recursive trees, Python's recursion limit constrains how deeply signs can nest.
 
+## Signed zero
+
+Zero can take a sign or an adjective in both grammars.
+Compare the phrase, its arithmetic expression and its integer value.
+
+```pycon
+>>> from numerals import english as en
+>>> result, = parse_all("minus zero", "en")
+>>> result.lexical_tree == en.SignPhrase(en.MINUS, en.ZERO)
+True
+>>> result.tree == Neg(Atom(0)) == parse("cero negativo", "es")
+True
+>>> en.realise(result.lexical_tree), en.spell(result.tree), en.spell(result.value)
+('minus zero', 'negative zero', 'zero')
+>>> parse("plus zero", "en") == parse("cero positivo", "es") == Atom(0)
+True
+>>> parse("menos negativo cero", "es") == Neg(Neg(Atom(0)))
+True
+
+```
+
+Python treats the integer `-0` as `0`.
+To specify the wording, construct a phrase or pass a marker to the generator.
+
+```pycon
+>>> en.realise(next(en.generate(0, marker=en.PLUS)))
+'plus zero'
+>>> es.realise(next(es.generate(0, marker=es.NEGATIVO, preposed=True)))
+'negativo cero'
+
+```
+
+The nonzero constraint on dependents inside compounds still excludes
+*zero hundred* and *cero mil*.
+
 ## Scope and tests
 
 The parser recognises complete arithmetic numerals. It does not extract
@@ -276,7 +311,7 @@ from `ModifiedNumeral` (*negative two*, *dos negativo*).
 Spanish also accepts *negativo dos* for a standalone number.
 The recovered adjective position survives realisation.
 The [Spanish examples](spanish-linguistic-structure.md) cover agreement and explicit positives.
-Both grammars exclude signed zero, repeated adjectives and binary arithmetic.
+Both grammars exclude repeated adjectives and binary arithmetic.
 
 The [parsing tests](../tests/test_parsing.py) cover alternative decompositions,
 invalid expressions, ambiguity and round trips. For a supported analysis

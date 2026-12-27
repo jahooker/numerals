@@ -58,8 +58,10 @@ True
 
 ```
 
-A `marker` selects the wording for a nonzero integer of the corresponding sign.
-It takes precedence over the existing `negative` preference.
+A `marker` selects the wording and must agree with the sign of a nonzero integer.
+[Zero](parsing.md#signed-zero) allows either polarity.
+For example, `spanish.generate(0, marker=spanish.NEGATIVO)` gives *cero negativo*.
+An explicit marker takes precedence over the existing `negative` preference.
 An adjective normally follows the numeral.
 Use `preposed=True` for the alternative order on standalone numbers.
 The integer generator supplies at most one marker.

@@ -50,7 +50,7 @@ class HalfPhrase:
     def __post_init__(self):
         _require_head(self.head)
         if self.whole is not None:
-            _require_positive(self.whole)
+            _require_nonzero(self.whole)
 
 
 @dataclass(frozen=True)
@@ -80,9 +80,9 @@ class NumeralPhrase:
                 raise ValueError("only score accepts a remainder from one to nineteen")
             if self.pre_head == A:
                 return
-        _require_positive(self.pre_head)
+        _require_nonzero(self.pre_head)
         if self.post_head is not None:
-            _require_positive(self.post_head)
+            _require_nonzero(self.post_head)
 
 
 @dataclass(frozen=True)
@@ -103,16 +103,22 @@ class PostposedHalfPhrase:
 UnsignedNumeral = Lexeme | TensCompound | NumeralPhrase | HalfPhrase | PostposedHalfPhrase
 
 
-def _require_positive(part: UnsignedNumeral) -> None:
-    if isinstance(part, Lexeme) and part in CARDINAL_WORDS and part != ZERO:
+def _require_unsigned(part: UnsignedNumeral) -> None:
+    if isinstance(part, Lexeme) and part in CARDINAL_WORDS:
         return
     if not isinstance(part, (TensCompound, NumeralPhrase, HalfPhrase, PostposedHalfPhrase)):
+        raise ValueError("expected an unsigned numeral")
+
+
+def _require_nonzero(part: UnsignedNumeral) -> None:
+    _require_unsigned(part)
+    if part == ZERO:
         raise ValueError("expected a nonzero unsigned numeral")
 
 
 @dataclass(frozen=True)
 class SignPhrase:
-    """A sign takes a nonzero numeral, including a modified or signed one."""
+    """A sign takes any numeral, including zero and already signed numerals."""
 
     head: Lexeme
     complement: Numeral
@@ -121,7 +127,7 @@ class SignPhrase:
         if self.head not in SIGNS:
             raise ValueError("expected plus or minus")
         if not isinstance(self.complement, (SignPhrase, ModifiedNumeral)):
-            _require_positive(self.complement)
+            _require_unsigned(self.complement)
 
 
 @dataclass(frozen=True)
@@ -134,7 +140,7 @@ class ModifiedNumeral:
     def __post_init__(self):
         if self.adjective not in SIGN_ADJECTIVES:
             raise ValueError("expected positive or negative")
-        _require_positive(self.head)
+        _require_unsigned(self.head)
 
 
 Numeral = UnsignedNumeral | SignPhrase | ModifiedNumeral

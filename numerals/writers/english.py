@@ -32,7 +32,7 @@ from ..english.syntax import (
     SignPhrase,
     UnsignedNumeral,
 )
-from ..expressions import Expr
+from ..expressions import Atom, Expr, Neg
 from ..interpretation.english import counting_unit
 from ..preferences import Preference, select
 from ..reading import (
@@ -319,6 +319,11 @@ class Writer:
             unit = counting_unit(value)
             grouped = unit is not None and unit not in self.scale.vocabulary()
             context = "things" if grouped else "number"
+
+        # Evaluating an explicit negative zero would erase the requested sign.
+        if isinstance(value, Neg) and value.operand == Atom(0):
+            phrases[value] = next(generation.generate(0, scale=self.scale, context=context, marker=self._marker))
+            return value
 
         def choices(n: int):
             for tree in self._choices(n, phrases, context=context):

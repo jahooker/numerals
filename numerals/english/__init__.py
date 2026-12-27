@@ -9,7 +9,7 @@ from .lexicon import ( # isort: skip
     IRREGULAR_ORDINALS,
     PLUS, MINUS,
     POSITIVE, NEGATIVE,
-    ONE, TWO, THREE,
+    ZERO, ONE, TWO, THREE,
     FIRST, SECOND, THIRD,
     TEENS, TENS,
     DOZEN, SCORE, GROSS, MYRIAD,
@@ -110,7 +110,7 @@ _MODULES = {name: module for module, names in _EXPORTS.items() for name in names
 __all__ = [
     "A", "AND", "DIGIT_NAMES", "DIGITS", "DOZEN", "FIRST", "GROSS", "HALF", "IRREGULAR_ORDINALS",
     "Lexeme", "MINUS", "MYRIAD", "NEGATIVE", "ONE", "PLUS", "POSITIVE", "SCORE", "SECOND", "TEENS", "TENS",
-    "THIRD", "THREE", "TWO", *_MODULES,
+    "THIRD", "THREE", "TWO", "ZERO", *_MODULES,
 ]
 
 

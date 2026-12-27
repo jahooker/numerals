@@ -29,7 +29,7 @@ def generate(n: int, *, scale: type[Scale] | Mapping[int, Lexeme] = Scale,
     check_magnitude(n, max(ordinary) * 10**6)
     if marker is None and n < 0:
         marker = negative
-    if (marker in NEGATIVE_MARKERS) != (n < 0):
+    if n != 0 and (marker in NEGATIVE_MARKERS) != (n < 0):
         raise ValueError("marker disagrees with the number")
     if not isinstance(preposed, bool):
         raise TypeError("preposed must be a boolean")

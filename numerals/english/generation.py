@@ -89,7 +89,7 @@ def _candidates(n: int, scale: type[Scale], negative: Lexeme, divide: Divide,
         marker = negative
     if context == "things" and marker is not None:
         raise ValueError("expected an unsigned count")
-    if (marker in NEGATIVE_MARKERS) != (n < 0):
+    if n != 0 and (marker in NEGATIVE_MARKERS) != (n < 0):
         raise ValueError("marker disagrees with the number")
     if context not in ("number", "things"):
         raise ValueError(f"unknown English cardinal context {context!r}")

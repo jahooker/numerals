@@ -437,8 +437,10 @@ True
 
 By default, `english.generate` leaves positive numbers unsigned and uses
 *negative* for negative numbers.
-An explicit `marker` must agree with the integer.
-Integer generation supplies at most one marker on a nonzero magnitude.
+Integer generation supplies at most one marker.
+For nonzero numbers, an explicit `marker` must agree with the integer.
+[Zero](parsing.md#signed-zero) allows either polarity and defaults to *zero*.
+For example, `english.generate(0, marker=MINUS)` yields `SignPhrase(MINUS, english.ZERO)`.
 Recognition also accepts [nested signs](parsing.md#nested-signs).
 For example, *minus negative one* has a `SignPhrase` around a `ModifiedNumeral`.
 The reverse order, *negative minus one*, fails because an adjective takes an unsigned head.

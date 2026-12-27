@@ -38,6 +38,8 @@ import sys
 from numerals import english, japanese, recognise, spanish
 phrase, = recognise("fifteen hundred", "en")
 assert phrase == english.NumeralPhrase(english.Lexeme("fifteen"), english.Lexeme("hundred"))
+assert recognise("minus zero", "en") == (english.SignPhrase(english.MINUS, english.ZERO),)
+assert recognise("cero negativo", "es") == (spanish.ModifiedNumeral(spanish.NEGATIVO, spanish.ZERO),)
 assert english.realise(phrase) == "fifteen hundred"
 assert recognise("fifteen hundredth", "en") == (english.OrdinalPhrase(phrase),)
 assert recognise("fifteen hundred thousand", "en") == ()
@@ -134,7 +136,7 @@ class SignConstructions(unittest.TestCase):
                 self.assertEqual(lang.SignPhrase(lang.MINUS, inner).complement, inner)
                 with self.assertRaises(ValueError):
                     lang.ModifiedNumeral(negative, inner)
-            for bad in (next(lang.generate(0)), lang.PLUS, positive):
+            for bad in (lang.AND, lang.PLUS, positive):
                 with self.subTest(lang=lang, bad=bad):
                     with self.assertRaises(ValueError):
                         lang.SignPhrase(lang.MINUS, bad)
@@ -150,9 +152,8 @@ class SignConstructions(unittest.TestCase):
         for lang, positive, negative in ((english, english.POSITIVE, english.NEGATIVE),
                                          (spanish, spanish.POSITIVO, spanish.NEGATIVO)):
             for marker, wrong in ((positive, -1), (lang.PLUS, -1), (negative, 1), (lang.MINUS, 1)):
-                for n in (0, wrong):
-                    with self.subTest(lang=lang, marker=marker, n=n), self.assertRaises(ValueError):
-                        next(lang.generate(n, marker=marker))
+                with self.subTest(lang=lang, marker=marker, n=wrong), self.assertRaises(ValueError):
+                    next(lang.generate(wrong, marker=marker))
         with self.assertRaises(ValueError):
             next(english.generate(12, marker=english.PLUS, context="things"))
         with self.assertRaises(ValueError):

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from ..analysis import SpanishAnalysis
-from ..expressions import Expr, evaluate
+from ..expressions import Expr, Neg, evaluate
 from ..interpretation.spanish import interpret
 from ..preferences import Preference, select
 from ..spanish.generation import generate
@@ -24,7 +24,9 @@ def decompositions(n: int, *, millardo: Optional[bool] = None,
 def lexicalise(tree: Expr, *, negative: Lexeme = MINUS, millardo: Optional[bool] = None,
                scale: Mapping[int, Lexeme] = SCALE) -> LexicalTree:
     """An explicit expression selects a phrase only if its structure matches."""
-    for phrase in generate(evaluate(tree), millardo=millardo, scale=scale, negative=negative):
+    # An explicit Neg still supplies a marker when its value is zero.
+    marker = negative if isinstance(tree, Neg) else None
+    for phrase in generate(evaluate(tree), millardo=millardo, scale=scale, marker=marker):
         if interpret(phrase, scale=scale) == tree:
             return phrase
     raise ValueError("incompatible tree for this grammar, use regroup(tree, units) first")

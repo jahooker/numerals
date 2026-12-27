@@ -63,16 +63,22 @@ class NumeralPhrase:
 UnsignedNumeral = Lexeme | TensCompound | NumeralPhrase
 
 
-def _require_nonzero(part: UnsignedNumeral) -> None:
+def _require_unsigned(part: UnsignedNumeral) -> None:
     if isinstance(part, (TensCompound, NumeralPhrase)):
         return
-    if part == ZERO or part not in CARDINALS.values():
+    if not isinstance(part, Lexeme) or part not in CARDINALS.values():
+        raise ValueError("expected an unsigned numeral")
+
+
+def _require_nonzero(part: UnsignedNumeral) -> None:
+    _require_unsigned(part)
+    if part == ZERO:
         raise ValueError("expected a nonzero unsigned numeral")
 
 
 @dataclass(frozen=True)
 class SignPhrase:
-    """A sign takes a nonzero numeral, including a modified or signed one."""
+    """A sign takes any numeral, including zero and already signed numerals."""
 
     head: Lexeme
     complement: Numeral
@@ -81,7 +87,7 @@ class SignPhrase:
         if self.head not in SIGNS:
             raise ValueError("expected más or menos")
         if not isinstance(self.complement, (SignPhrase, ModifiedNumeral)):
-            _require_nonzero(self.complement)
+            _require_unsigned(self.complement)
 
 
 @dataclass(frozen=True)
@@ -97,7 +103,7 @@ class ModifiedNumeral:
             raise ValueError("expected positivo or negativo")
         if not isinstance(self.preposed, bool):
             raise TypeError("preposed must be a boolean")
-        _require_nonzero(self.head)
+        _require_unsigned(self.head)
 
 
 Numeral = UnsignedNumeral | SignPhrase | ModifiedNumeral

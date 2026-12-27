@@ -15,6 +15,7 @@ from .lexicon import (
     PLUS,
     POSITIVO,
     SG,
+    ZERO,
     Lexeme,
     cientos_compounds,
     maybe_apocopate,
@@ -69,7 +70,7 @@ _EXPORTS = {
 _MODULES = {name: module for module, names in _EXPORTS.items() for name in names}
 __all__ = [
     "AND", "ES", "ES_MILLARDO", "GENDERS", "MIL", "MINUS", "NEGATIVO", "ONE", "PL", "PLUS", "PLURALS",
-    "POSITIVO", "SCALE", "SG", "Lexeme", "LexicalTree", "ModifiedNumeral", "Numeral", "NumeralPhrase", "Scale",
+    "POSITIVO", "SCALE", "SG", "ZERO", "Lexeme", "LexicalTree", "ModifiedNumeral", "Numeral", "NumeralPhrase", "Scale",
     "SignPhrase", "TensCompound", "UnsignedNumeral", "cardinal", "cientos_compounds", "maybe_apocopate", "tens", *_MODULES,
 ]
 

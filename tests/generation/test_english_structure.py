@@ -333,9 +333,9 @@ class Constituents(unittest.TestCase):
         with self.assertRaises(ValueError):
             NumeralPhrase(ONE, FIVE)
         with self.assertRaises(ValueError):
-            ModifiedNumeral(NEGATIVE, ZERO)
+            ModifiedNumeral(NEGATIVE, NIL)
         with self.assertRaises(ValueError):
-            SignPhrase(PLUS, ZERO)
+            SignPhrase(PLUS, OH)
         with self.assertRaises(ValueError):
             SignPhrase(ONE, TWO)
         with self.assertRaises(ValueError):
