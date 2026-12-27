@@ -23,13 +23,18 @@ from .lexicon import (
 )
 from .scales import ES, ES_MILLARDO, PLURALS, SCALE, Scale
 from .syntax import (
+    InflectedTree,
     LexicalTree,
     ModifiedNumeral,
     Numeral,
     NumeralPhrase,
+    OccurrenceTree,
     SignPhrase,
     TensCompound,
+    Tree,
+    Unsigned,
     UnsignedNumeral,
+    map_tree,
 )
 
 if TYPE_CHECKING:
@@ -48,10 +53,14 @@ if TYPE_CHECKING:
     from .realisation import (
         Occurrence,
         WordForm,
+        agree,
+        explain,
         inflect,
         inflect_one,
+        inflect_tree,
         lexeme_count,
         linearise,
+        linearise_forms,
         orthography,
         realise,
         syllable_count,
@@ -60,8 +69,10 @@ if TYPE_CHECKING:
 _EXPORTS = {
     "..analysis": ("SpanishAnalysis",),
     ".generation": ("generate",),
-    ".realisation": ("Occurrence", "WordForm", "inflect", "inflect_one", "lexeme_count", "linearise",
-                    "orthography", "realise", "syllable_count"),
+    ".realisation": (
+        "Occurrence", "WordForm", "agree", "explain", "inflect", "inflect_one", "inflect_tree",
+        "lexeme_count", "linearise", "linearise_forms", "orthography", "realise", "syllable_count",
+    ),
     "..interpretation.spanish": ("LEXICON", "denote", "interpret"),
     "..writers.spanish": (
         "decompositions", "fewest_lexemes", "fewest_syllables", "lexicalise", "Writer", "analyse", "spell",
@@ -69,6 +80,7 @@ _EXPORTS = {
 }
 _MODULES = {name: module for module, names in _EXPORTS.items() for name in names}
 __all__ = [
+    "InflectedTree", "OccurrenceTree", "Tree", "Unsigned", "map_tree",
     "AND", "ES", "ES_MILLARDO", "GENDERS", "MIL", "MINUS", "NEGATIVO", "ONE", "PL", "PLUS", "PLURALS",
     "POSITIVO", "SCALE", "SG", "ZERO", "Lexeme", "LexicalTree", "ModifiedNumeral", "Numeral", "NumeralPhrase", "Scale",
     "SignPhrase", "TensCompound", "UnsignedNumeral", "cardinal", "cientos_compounds", "maybe_apocopate", "tens", *_MODULES,

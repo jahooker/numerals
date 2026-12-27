@@ -123,6 +123,23 @@ class Lexeme:
     plural_form: Optional[str] = field(default=None, repr=False, compare=False)
 
 
+@dataclass(frozen=True)
+class Occurrence:
+    """A lexeme with the local context needed to inflect it."""
+
+    lexeme: Lexeme
+    gender: str = "standalone"
+    continuing: bool = False
+    plural: bool = False
+
+
+@dataclass(frozen=True)
+class WordForm:
+    lexeme: Lexeme
+    form: str
+    reason: str = ""
+
+
 PLUS = Lexeme("más")
 MINUS = Lexeme("menos")
 POSITIVO = Lexeme("positivo")

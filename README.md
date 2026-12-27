@@ -95,8 +95,8 @@ To focus on one language, run its test module and guide. For example, to
 check Spanish, run
 
 ```sh
-python3 -m unittest -v tests.generation.test_spanish
-python3 -m doctest docs/spanish.md
+python3 -m unittest -v tests.generation.test_spanish tests.test_spanish_trees
+python3 -m doctest docs/spanish.md docs/lexical-trees.md
 ```
 
 See the [generation tests](tests/generation/) and [parsing tests](tests/test_parsing.py)
@@ -107,5 +107,5 @@ for more specific checks.
 - [Repository layout and implementation](docs/generation.md#repository-layout)
 - [Cardinal and collective-noun constructions](docs/cardinal-and-collective-noun-constructions.md)
 - [Spanish phrase structure and interpretation](docs/spanish-linguistic-structure.md)
-- [Should `LexicalTree` be `Tree[Lexeme]`?](docs/lexical-trees.md)
+- [Grammatical trees and Spanish agreement](docs/lexical-trees.md)
 - [Style guide](docs/style.md)

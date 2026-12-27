@@ -1,78 +1,108 @@
-# Should `LexicalTree` be `Tree[Lexeme]`?
+# Grammatical trees and Spanish agreement
 
-[Japanese](japanese-phonemic.md) uses `Tree[Lexeme]` and `Tree[WordForm]`.
-The proposal for English and Spanish is deferred.
+Consider 21,021,021,021. The same numeral, 21,021, occurs on both sides
+of *millón*. When counting feminine nouns, why do we get *veintiún mil
+veintiún* on one side and *veintiuna mil veintiuna* on the other?
 
-## What would the type parameter represent?
+## Inspect the two occurrences
 
-The [English](../numerals/english/syntax.py), [Spanish](../numerals/spanish/syntax.py) and
-[Japanese](../numerals/japanese/realisation.py) grammars each define a lexical tree. In all
-three, the type of a constituent tells us how its parts are related, and
-the leaves are lexemes. Could we vary the type of the leaves while keeping
-those relationships intact?
+The [Spanish grammar](../numerals/spanish/syntax.py) uses a type parameter
+for the material at the leaves. The branches record the grammatical roles.
+At the lexical stage the two dependents of *millón* are identical.
 
-Consider *twenty-one* and *two hundred*. Both have two leaves. A tree
-whose branches record only a sequence of children would lose the
-distinction between tens and units in the first expression and a
-pre-head dependent and head in the second. We could retain those roles by
-parameterising the grammatical constructors themselves.
+```pycon
+>>> from numerals import spanish as es
+>>> phrase = next(es.generate(21_021_021_021))
+>>> phrase.head.lemma
+'millón'
+>>> phrase.pre_head == phrase.post_head
+True
 
-## A possible representation
-
-Here is a sketch for English, in pseudocode. `T` is the type of the
-material at each leaf.
-
-```text
-UnsignedNumeral[T] =
-    T
-  | TensCompound(tens: T, units: T)
-  | NumeralPhrase(pre_head: UnsignedNumeral[T],
-                  head: T,
-                  post_head: Optional[UnsignedNumeral[T]])
-
-Tree[T] =
-    UnsignedNumeral[T]
-  | SignPhrase(head: T, complement: Tree[T])
-  | ModifiedNumeral(adjective: T, head: UnsignedNumeral[T])
-
-LexicalTree   = Tree[Lexeme]
-InflectedTree = Tree[WordForm]
 ```
 
-A sign can take another sign phrase or a modified numeral as its complement.
-An adjective requires an unsigned head.
-Each language could still constrain its own trees. Bare
-Spanish *mil* and Japanese 千 can occur without a pre-head dependent. Japanese also
-has a `CounterPhrase`, as in 二十一歳, whereas 二十歳 is a single lexeme.
+[Agreement](../numerals/spanish/realisation.py) passes a local context down
+the tree. The masculine scale noun *millón* controls its pre-head dependent.
+Its post-head dependent inherits the feminine context of the whole phrase.
+Each *mil* occurs within one of those two domains.
 
-The [arithmetic expression](../numerals/expressions.py) would remain separate.
-Lexicalisation can change the shape of a tree. For example, English
-*eleven* realises the entire expression `(1 × 10) + 1` as one lexeme.
+```pycon
+>>> items = es.agree(phrase, gender="feminine")
+>>> items.pre_head.post_head.gender, items.post_head.post_head.gender
+('masculine', 'feminine')
+>>> print(*es.explain(items), sep="\n")
+pre_head.pre_head  veintiuno  masculine  (pre_head.head mil within head millón)
+pre_head.head  mil  invariant
+pre_head.post_head  veintiuno  masculine  (head millón)
+head  millón  plural  (from pre_head)
+post_head.pre_head  veintiuno  feminine  (post_head.head mil within outer context)
+post_head.head  mil  invariant
+post_head.post_head  veintiuno  feminine  (outer context)
 
-## Where would this help?
-
-A function `map_tree(f, tree)` could apply `f` to every leaf and preserve
-the constructors and grammatical roles. Spanish illustrates both the
-appeal and the limit of this idea. In *veintiún mil veintiuno*, the
-pre-head and post-head dependents start as the same lexeme. A function of the lexeme
-alone cannot choose two different forms.
-
-One experiment would be to record agreement on each occurrence before
-linearisation, then apply the existing `inflect_one` rule to each leaf.
-
-```text
-Tree[Lexeme] → Tree[Occurrence] → Tree[WordForm]
 ```
 
-Other operations need word order. English ordinal formation targets the
-last lexeme in the chosen order. Japanese finds the relevant neighbours
-from the tree itself. In 二十一歳 the counter 歳 meets the final 一 of 二十一
-before the grammar linearises the realised tree.
+The paths in the trace follow the attributes of the tree.
+The trace includes invariant words and records why *millón* is plural.
+Run `python3 -m experiments.spanish_trees 21021021021 --gender feminine`
+to see it alongside the complete phrase.
 
-## When to revisit
+## Inflect before choosing word order
 
-Start with Spanish 21,021. Compare the proposed trees with the current
-sequence of occurrences for *veintiún mil veintiuno* and *veintiuna mil
-veintiuna*. Can a caller use the preserved structure to explain which
-constituent controls agreement? If the intermediate tree adds no useful
-information, keep the simpler sequence.
+Each occurrence now carries enough information for `inflect_one`.
+An inflected subtree can be read in isolation without losing the agreement
+it acquired in the larger phrase.
+
+```pycon
+>>> forms = es.inflect_tree(items)
+>>> forms == es.map_tree(es.inflect_one, items)
+True
+>>> es.orthography(es.linearise_forms(forms.pre_head))
+'veintiún mil veintiún'
+>>> es.orthography(es.linearise_forms(forms.post_head))
+'veintiuna mil veintiuna'
+>>> es.orthography(es.linearise_forms(forms))
+'veintiún mil veintiún millones veintiuna mil veintiuna'
+>>> es.realise(phrase.pre_head)
+'veintiún mil veintiuno'
+
+```
+
+The last call starts again from the lexical subtree in a standalone context.
+That explains the final *veintiuno*.
+
+| Spanish tree | Leaves | What each leaf records |
+| --- | --- | --- |
+| `Tree[Lexeme]` | `Lexeme` | Dictionary entry |
+| `Tree[Occurrence]` | `Occurrence` | Lexeme, gender, local continuation and plurality |
+| `Tree[WordForm]` | `WordForm` | Lexeme, spelling and reason for any change |
+
+`map_tree` visits each leaf position independently. It preserves absent
+dependents, recursive signs and the position specified for a sign adjective.
+Linearisation inserts *y* and puts the adjective in the chosen position.
+The original tuple functions still give the same ordered forms.
+
+```pycon
+>>> signed = next(es.generate(-31, negative=es.NEGATIVO))
+>>> items = es.agree(signed, gender="feminine")
+>>> forms = es.inflect_tree(items)
+>>> es.map_tree(lambda word: word.lexeme, forms) == signed
+True
+>>> words = es.linearise_forms(forms)
+>>> words == es.inflect(es.linearise(signed, gender="feminine"))
+True
+>>> es.orthography(words)
+'treinta y una negativa'
+
+```
+
+## Where the languages differ
+
+The [Japanese grammar](japanese-phonemic.md) also preserves the tree while
+changing its leaves. Its sound rules inspect neighbouring constituents.
+In 二十一歳 the counter 歳 meets the final 一 of 二十一 before linearisation.
+[English](english.md) chooses an order before inflecting the last word of
+an ordinal. Each language defines its own permitted constructions.
+
+Arithmetic expressions have a separate role. Spanish *veintiuno* is a
+single lexeme even though its arithmetic interpretation contains a product
+and a sum. See [Spanish phrase structure](spanish-linguistic-structure.md)
+for the distinction between interpretation and realisation.

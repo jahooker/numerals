@@ -112,24 +112,30 @@ agrees with the gender supplied on each call. The default is the prefix *menos*.
 ## Inspect a Spanish numeral phrase
 
 In *veintiún mil veintiuno*, the pre-head and post-head dependents of *mil* are
-the same lexeme. Linearisation records the local agreement of each
-occurrence. Inflection then shortens the first *veintiuno* to *veintiún*.
+the same lexeme. Agreement assigns each occurrence its own context.
+Inflection then shortens the first *veintiuno* to *veintiún*.
 
 ```pycon
 >>> from numerals import spanish
 >>> phrase = next(spanish.generate(21_021))
 >>> phrase.pre_head, phrase.head, phrase.post_head
 (Lexeme(lemma='veintiuno'), Lexeme(lemma='mil'), Lexeme(lemma='veintiuno'))
->>> items = spanish.linearise(phrase)
->>> items[0].gender, items[2].gender
-('masculine', 'standalone')
->>> spanish.orthography(spanish.inflect(items))
+>>> items = spanish.agree(phrase)
+>>> print(*spanish.explain(items), sep="\n")
+pre_head  veintiuno  masculine  (head mil within outer context)
+head  mil  invariant
+post_head  veintiuno  standalone  (outer context)
+>>> forms = spanish.inflect_tree(items)
+>>> spanish.orthography(spanish.linearise_forms(forms))
 'veintiún mil veintiuno'
->>> feminine = spanish.linearise(phrase, gender="feminine")
->>> spanish.orthography(spanish.inflect(feminine))
+>>> spanish.realise(phrase, gender="feminine")
 'veintiuna mil veintiuna'
 
 ```
+
+See [grammatical trees](lexical-trees.md) for a nested example and the tuple API.
+Run `python3 -m experiments.spanish_trees 21021` to see the agreement trace
+and spelling together. The usual `--explain` output lists changes in form.
 
 In *treinta y uno*, linearisation supplies *y* between the two parts of a
 `TensCompound`. In *quinientos treinta y uno*, the single lexeme
