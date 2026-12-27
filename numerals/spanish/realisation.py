@@ -6,14 +6,20 @@ from .lexicon import (
     AND,
     GENDERS,
     MIL,
-    NEGATIVO,
     ONE,
+    SIGN_ADJECTIVES,
     Lexeme,
     maybe_apocopate,
     syllables,
 )
 from .scales import PLURALS
-from .syntax import LexicalTree, NegativePhrase, NumeralPhrase, TensCompound
+from .syntax import (
+    LexicalTree,
+    ModifiedNumeral,
+    NumeralPhrase,
+    SignPhrase,
+    TensCompound,
+)
 
 
 @dataclass(frozen=True)
@@ -31,11 +37,15 @@ def linearise(tree: LexicalTree, *, gender: str = "standalone") -> tuple[Occurre
     match tree:
         case Lexeme():
             return (Occurrence(tree, gender),)
-        case NegativePhrase(marker, complement):
-            words = linearise(complement, gender=gender)
-            if marker == NEGATIVO:
-                return (*words, Occurrence(marker, gender))
-            return (Occurrence(marker), *words)
+        case SignPhrase(sign, complement):
+            return (Occurrence(sign), *linearise(complement, gender=gender))
+        case ModifiedNumeral(adjective, head):
+            if tree.preposed and gender != "standalone":
+                raise ValueError("preposed sign adjectives require a standalone number")
+            words = linearise(head, gender=gender)
+            if tree.preposed:
+                return (Occurrence(adjective), *words)
+            return (*words, Occurrence(adjective, gender))
         case TensCompound(tens, units):
             return (Occurrence(tens), Occurrence(AND), Occurrence(units, gender))
         case NumeralPhrase(pre_head, head, post_head):
@@ -77,9 +87,7 @@ def inflect_one(item: Occurrence) -> WordForm:
     if item.gender == "masculine" and lemma.endswith("uno"):
         return WordForm(lexeme, maybe_apocopate(lemma), "apocope before a masculine noun or mil")
     if item.gender == "feminine":
-        if lexeme == NEGATIVO:
-            return WordForm(lexeme, "negativa", "feminine agreement")
-        if lemma.endswith("uno"):
+        if lexeme in SIGN_ADJECTIVES or lemma.endswith("uno"):
             return WordForm(lexeme, lemma[:-1] + "a", "feminine agreement")
         if lemma.endswith("ientos"):
             return WordForm(lexeme, lemma[:-2] + "as", "feminine agreement")

@@ -16,6 +16,7 @@ from numerals import (
     Atom,
     Mul,
     Neg,
+    Pos,
     analyse,
     as_hundreds,
     compose,
@@ -204,8 +205,135 @@ assert 'numerals.japanese.parsing' not in sys.modules
         self.assertEqual(result.tree, parse(result.text, "es"))
         self.assertIn(result, parse_all(result.text, "es", menos_or_negativo="negativo"))
         self.assertFalse(parse_all(result.text, "es", menos_or_negativo="menos"))
-        for invalid in ("menos uno negativo", "uno negativa", "una negativo", "cero negativo"):
+        for invalid in ("negativo menos uno", "uno negativa", "una negativo", "cero menos"):
             self.assertFalse(parse_all(invalid, "es"), invalid)
+
+    def test_signed_zero_round_trips(self):
+        zero = Atom(0)
+        for lang, code, positive, negative, forms in (
+            (english, "en", english.POSITIVE, english.NEGATIVE,
+             ("zero", "plus zero", "minus zero", "positive zero", "negative zero")),
+            (spanish, "es", spanish.POSITIVO, spanish.NEGATIVO,
+             ("cero", "más cero", "menos cero", "cero positivo", "cero negativo")),
+        ):
+            cases = (
+                (None, lang.ZERO, zero),
+                (lang.PLUS, lang.SignPhrase(lang.PLUS, lang.ZERO), Pos(zero)),
+                (lang.MINUS, lang.SignPhrase(lang.MINUS, lang.ZERO), Neg(zero)),
+                (positive, lang.ModifiedNumeral(positive, lang.ZERO), Pos(zero)),
+                (negative, lang.ModifiedNumeral(negative, lang.ZERO), Neg(zero)),
+            )
+            for text, (marker, phrase, expression) in zip(forms, cases, strict=True):
+                with self.subTest(text=text):
+                    self.assertEqual(list(lang.generate(0, marker=marker)), [phrase])
+                    self.assertEqual(lang.realise(phrase), text)
+                    self.assertEqual(recognise(text, code), (phrase,))
+                    result, = parse_all(text, code)
+                    self.assertEqual(result.lexical_tree, phrase)
+                    self.assertEqual(result.tree, expression)
+                    self.assertEqual(result.value, 0)
+            self.assertEqual(list(lang.decompositions(0)), [zero])
+            self.assertEqual(lang.spell(0), forms[0])
+            self.assertEqual(lang.spell(Pos(zero)), forms[1])
+            for tree in (Pos(zero), Neg(zero)):
+                self.assertEqual(lang.interpret(lang.lexicalise(tree)), tree)
+                self.assertEqual(lang.interpret(lang.analyse(tree).lexical_tree), tree)
+
+    def test_negative_zero_as_an_explicit_expression(self):
+        tree = Neg(Atom(0))
+        for writer, text in ((english.Writer(), "minus zero"),
+                             (english.Writer(negative_strategy=english.negative), "negative zero"),
+                             (spanish.Writer(), "menos cero"),
+                             (spanish.Writer(menos_or_negativo="negativo"), "cero negativo")):
+            self.assertEqual(writer.spell(tree), text)
+            self.assertEqual(writer.analyse(tree).tree, tree)
+        self.assertEqual(english.spell(tree, ordinal=True), "minus zeroth")
+        self.assertEqual(parse("negative zeroth", "en"), tree)
+        with self.assertRaises(ValueError):
+            english.spell(tree, context="things")
+
+    def test_default_english_signs_and_explicit_adjectives(self):
+        tree = Neg(Atom(2))
+        minus, = recognise("minus two", "en")
+        adjective, = recognise("negative two", "en")
+        self.assertEqual(english.lexicalise(tree), minus)
+        self.assertEqual(english.analyse(tree).lexical_tree, minus)
+        self.assertEqual(english.analyse(-2).lexical_tree, minus)
+        self.assertEqual(english.spell(Pos(tree)), "plus minus two")
+        writer = english.Writer(negative_strategy=english.negative)
+        self.assertEqual(writer.analyse(tree).lexical_tree, adjective)
+        self.assertEqual(writer.spell(Pos(tree)), "plus negative two")
+        self.assertEqual(english.realise(adjective), "negative two")
+        self.assertEqual(parse("negative two", "en"), parse("minus two", "en"))
+
+    def test_nested_zero_preserves_signs(self):
+        for code, text in (("en", "plus minus negative zero"), ("es", "más menos cero negativo")):
+            self.assertEqual(parse(text, code), Pos(Neg(Neg(Atom(0)))))
+        self.assertEqual(parse("menos menos cero", "es"), Neg(Neg(Atom(0))))
+        self.assertEqual(parse("plus minus zero", "en"), Pos(Neg(Atom(0))))
+        self.assertEqual(english.spell(Pos(Atom(0)), ordinal=True), "plus zeroth")
+
+    def test_explicit_signs_round_trip_through_writers(self):
+        for lang, code in ((english, "en"), (spanish, "es")):
+            for tree in (Pos(Atom(2)), Pos(Neg(Atom(2))), Neg(Pos(Atom(2))), Pos(Pos(Atom(0)))):
+                with self.subTest(lang=code, tree=tree):
+                    self.assertEqual(lang.interpret(lang.lexicalise(tree)), tree)
+                    self.assertEqual(parse(lang.spell(tree), code), tree)
+            self.assertEqual(lang.analyse(2).tree, Atom(2))
+        with self.assertRaises(ValueError):
+            english.spell(Pos(Atom(2)), context="things")
+        with self.assertRaises(ValueError):
+            english.lexicalise(Pos(Mul(Atom(1), Atom(12))))
+
+    def test_recursive_signs_preserve_scope_and_wording(self):
+        for lang, code, adjective, forms in (
+            (english, "en", english.NEGATIVE, ("minus minus two", "minus negative two")),
+            (spanish, "es", spanish.NEGATIVO, ("menos menos dos", "menos dos negativo", "menos negativo dos")),
+        ):
+            two, = lang.generate(2)
+            inner = [lang.SignPhrase(lang.MINUS, two), lang.ModifiedNumeral(adjective, two)]
+            if lang is spanish:
+                inner.append(spanish.ModifiedNumeral(adjective, two, preposed=True))
+            for text, complement in zip(forms, inner, strict=True):
+                with self.subTest(text=text):
+                    phrase = lang.SignPhrase(lang.MINUS, complement)
+                    self.assertEqual(recognise(text, code), (phrase,))
+                    self.assertEqual(lang.realise(phrase), text)
+                    result, = parse_all(text, code)
+                    self.assertEqual(result.lexical_tree, phrase)
+                    self.assertEqual(result.tree, Neg(Neg(Atom(2))))
+                    self.assertEqual(result.value, 2)
+                    self.assertEqual(lang.spell(result.value), lang.realise(two))
+
+    def test_long_sign_sequences(self):
+        for code, sign, one in (("en", "minus ", "one"), ("es", "menos ", "uno")):
+            self.assertEqual(evaluate(parse(sign * 31 + one, code)), -1)
+            self.assertEqual(recognise(sign * 5000, code), ())
+            too_deep = sign * (sys.getrecursionlimit() + 1) + one
+            self.assertEqual(recognise(too_deep, code), ())
+            self.assertEqual(parse_all(too_deep, code), ())
+
+    def test_operator_order_and_grouping(self):
+        for code, lang, prefix, body in (
+            ("en", english, "plus minus plus ", "negative fifteen hundred"),
+            ("es", spanish, "más menos más ", "mil millones negativo"),
+        ):
+            inner, = recognise(body, code)
+            expected = lang.SignPhrase(lang.PLUS, lang.SignPhrase(lang.MINUS, lang.SignPhrase(lang.PLUS, inner)))
+            result, = parse_all(prefix + body, code)
+            self.assertEqual(result.lexical_tree, expected)
+            self.assertEqual(result.tree, Pos(Neg(Pos(parse(body, code)))))
+            self.assertEqual(parse(lang.spell(result.tree), code), result.tree)
+            self.assertEqual(lang.realise(expected), prefix + body)
+
+    def test_recursive_signs_under_ordinal_and_inverted_order(self):
+        base, = recognise("minus minus twenty-one", "en")
+        ordinal = english.OrdinalPhrase(base)
+        self.assertEqual(recognise("minus minus twenty-first", "en"), (ordinal,))
+        self.assertEqual(recognise("minus minus one and twenty", "en"), (base,))
+        self.assertEqual(parse("minus minus twenty-first", "en"), Neg(Neg(compose(21, EN))))
+        self.assertFalse(recognise("minus minus twelve", "en", context="things"))
+        self.assertFalse(recognise("minus minus a dozen", "en"))
 
     def test_english_hundreds(self):
         a = parse("fifteen hundred", "en")
@@ -219,12 +347,14 @@ assert 'numerals.japanese.parsing' not in sys.modules
 
     def test_english_signs_apply_to_the_whole_numeral(self):
         base, = recognise("twenty-two", "en")
-        for marker in (english.POSITIVE, english.PLUS, english.NEGATIVE, english.MINUS):
+        for marker, constructor in ((english.POSITIVE, english.ModifiedNumeral),
+                                    (english.PLUS, english.SignPhrase),
+                                    (english.NEGATIVE, english.ModifiedNumeral),
+                                    (english.MINUS, english.SignPhrase)):
             with self.subTest(marker=marker):
-                signed = english.SignedPhrase(marker, base)
+                signed = constructor(marker, base)
                 tree = compose(22, EN)
-                if marker in (english.NEGATIVE, english.MINUS):
-                    tree = Neg(tree)
+                tree = Neg(tree) if marker in (english.NEGATIVE, english.MINUS) else Pos(tree)
                 for phrase in (signed, english.OrdinalPhrase(signed)):
                     text = english.realise(phrase)
                     self.assertEqual(recognise(text, "en"), (phrase,))
@@ -248,6 +378,7 @@ assert 'numerals.japanese.parsing' not in sys.modules
     def test_ordinal_recognition_matches_writer_analysis(self):
         for text, cardinal in [("twenty-second", "twenty-two"),
                                ("fifteen hundredth", "fifteen hundred"),
+                               ("minus twenty-first", "minus twenty-one"),
                                ("negative twenty-first", "negative twenty-one")]:
             with self.subTest(text=text):
                 base, = recognise(cardinal, "en")
@@ -257,7 +388,9 @@ assert 'numerals.japanese.parsing' not in sys.modules
                 self.assertEqual(parse(text, "en"), parse(cardinal, "en"))
                 result, = parse_all(text, "en")
                 self.assertEqual(result.lexical_tree, ordinal)
-                self.assertEqual(result, analyse(result.tree, "en", ordinal=True))
+                strategy = english.negative if isinstance(base, english.ModifiedNumeral) else english.minus
+                writer = english.Writer(negative_strategy=strategy)
+                self.assertEqual(result, writer.analyse(result.tree, ordinal=True))
 
     def test_spanish_parses_share_a_lexical_tree(self):
         expected = analyse(21_021, "es").lexical_tree
@@ -452,12 +585,12 @@ class Rejection(unittest.TestCase):
                     "twenty-first thousand", "one and twentieth", "half a thousandth",
                     "one and a half thousandth", "one dozen and first",
                     "fifteen hundred thousand", "one two", "twenty--one",
-                    "zero hundred", "negative zero", "negative negative one",
-                    "positive zero", "plus minus one", "plus", "positive a dozen",
+                    "zero hundred", "negative zero hundred", "negative negative one",
+                    "positive minus zero", "minus plus", "plus", "positive a dozen",
                     "one million one million", "seven cats", "one " * 5000]),
             ("es", ["ciento", "cien uno", "un mil", "uno millón", "dos millón",
                     "un millones", "veintiuno mil", "treinta uno", "veintiun mil",
-                    "doscientas veintiún", "mil mil", "menos cero", "menos menos uno"]),
+                    "doscientas veintiún", "mil mil", "menos cero mil", "negativo menos cero", "menos más"]),
             ("ja", ["一十", "万", "百百", "十百", "千万円", "一万万", "まいなすれい",
                     "さんせん", "ろくひゃく", "よんびゃく", "じゅうさい歳", "いちにん",
                     "にじゅっさい", "いちふん", "十三月", "零人", "−三歳", "一" * 5000]),

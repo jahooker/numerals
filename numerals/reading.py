@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import TypeVar
 
-from .expressions import Expr, evaluate, formula
+from .expressions import Expr, Neg, Pos, evaluate, formula
 
 
 @dataclass(frozen=True)
@@ -39,7 +39,8 @@ class SequenceReading:
         if not self.parts:
             raise ValueError("a sequence requires at least one reading")
         for part in self.parts:
-            if isinstance(part, CardinalReading) and evaluate(part.expression) < 0:
+            if isinstance(part, CardinalReading) and (
+                    isinstance(part.expression, (Pos, Neg)) or evaluate(part.expression) < 0):
                 raise ValueError("a sign cannot occur inside a digit string")
 
 

@@ -12,7 +12,10 @@ from .lexicon import (
     NEGATIVO,
     ONE,
     PL,
+    PLUS,
+    POSITIVO,
     SG,
+    ZERO,
     Lexeme,
     cientos_compounds,
     maybe_apocopate,
@@ -21,8 +24,10 @@ from .lexicon import (
 from .scales import ES, ES_MILLARDO, PLURALS, SCALE, Scale
 from .syntax import (
     LexicalTree,
-    NegativePhrase,
+    ModifiedNumeral,
+    Numeral,
     NumeralPhrase,
+    SignPhrase,
     TensCompound,
     UnsignedNumeral,
 )
@@ -64,9 +69,9 @@ _EXPORTS = {
 }
 _MODULES = {name: module for module, names in _EXPORTS.items() for name in names}
 __all__ = [
-    "AND", "ES", "ES_MILLARDO", "GENDERS", "MIL", "MINUS", "NEGATIVO", "ONE", "PL", "PLURALS",
-    "SCALE", "SG", "Lexeme", "LexicalTree", "NegativePhrase", "NumeralPhrase", "Scale", "TensCompound",
-    "UnsignedNumeral", "cardinal", "cientos_compounds", "maybe_apocopate", "tens", *_MODULES,
+    "AND", "ES", "ES_MILLARDO", "GENDERS", "MIL", "MINUS", "NEGATIVO", "ONE", "PL", "PLUS", "PLURALS",
+    "POSITIVO", "SCALE", "SG", "ZERO", "Lexeme", "LexicalTree", "ModifiedNumeral", "Numeral", "NumeralPhrase", "Scale",
+    "SignPhrase", "TensCompound", "UnsignedNumeral", "cardinal", "cientos_compounds", "maybe_apocopate", "tens", *_MODULES,
 ]
 
 

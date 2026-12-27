@@ -4,7 +4,7 @@ import re
 from collections.abc import Iterator
 from typing import Optional
 
-from ..parsing.recognition import Match, flags
+from ..parsing.recognition import Match, flags, split_signs
 from .lexicon import (
     AND,
     CARDINAL_WORDS,
@@ -16,7 +16,8 @@ from .lexicon import (
     ONE,
     PLURALS,
     SCORE,
-    SIGN_MARKERS,
+    SIGN_ADJECTIVES,
+    SIGNS,
     A,
     Lexeme,
 )
@@ -28,16 +29,18 @@ from .syntax import (
     NumeralPhrase,
     OrdinalPhrase,
     PostposedHalfPhrase,
-    SignedPhrase,
+    SignPhrase,
     TensCompound,
     UnsignedNumeral,
+    with_marker,
 )
 
 _CARDINALS = (*CARDINAL_WORDS, *SCALE.values())
 _FORMS = {word.lemma: word for word in (*_CARDINALS, A, *COUNTING_HEADS, HALF)}
 _FORMS.update({form: head for head, form in PLURALS.items()})
 _ORDINALS = {ordinal_form(word): word.lemma for word in _CARDINALS}
-_SIGNS = {word.lemma: word for word in SIGN_MARKERS}
+_SIGNS = {word.lemma: word for word in SIGNS}
+_ADJECTIVES = {word.lemma: word for word in SIGN_ADJECTIVES}
 _HEADS = {word: unit for unit, word in SCALE.items()}
 _FUSED_SCORE = re.compile(r"(?<=\w)score\b")
 
@@ -106,15 +109,16 @@ def candidates(text: str, *, ordinal: Optional[bool] = None,
         raise ValueError(f"unknown English cardinal context {context!r}")
     if context == "things" and ordinal:
         raise ValueError("counting things requires a cardinal count")
-    first, _, rest = text.partition(" ")
-    marker = _SIGNS.get(first)
     # Recover the word boundary before parsing. Rendering checks the original spelling.
-    spaced, joins = _FUSED_SCORE.subn(" score", rest if marker is not None else text)
+    spaced, joins = _FUSED_SCORE.subn(" score", text)
     if fuse_score is None:
         fuse_score = bool(joins)
     elif not isinstance(fuse_score, bool):
         raise TypeError("fuse_score must be a boolean")
-    words = spaced.replace("-", " ").split()
+    signs, words = split_signs(spaced.replace("-", " ").split(), _SIGNS)
+    adjective = _ADJECTIVES.get(words[0]) if words else None
+    if adjective is not None:
+        words = words[1:]
     if not words:
         return
     is_ordinal = words[-1] in _ORDINALS
@@ -131,14 +135,16 @@ def candidates(text: str, *, ordinal: Optional[bool] = None,
         context = "things" if grouped else "number"
     if grouped and context != "things":
         return
-    if context == "things" and (marker is not None or is_ordinal):
+    if context == "things" and (signs or adjective is not None or is_ordinal):
         return
     for order in orders:
         if order and is_ordinal:
             continue
         try:
             magnitude = _magnitude(tokens, order)
-            base = SignedPhrase(marker, magnitude) if marker is not None else magnitude
+            base = with_marker(adjective, magnitude)
+            for sign in reversed(signs):
+                base = SignPhrase(sign, base)
             phrase = OrdinalPhrase(base) if is_ordinal else base
             lemmas, surface, changes = render(phrase, inverted=order, fuse_score=fuse_score)
         except ValueError:

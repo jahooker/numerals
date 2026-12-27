@@ -24,15 +24,16 @@ from ..english.scales import Scale, ShortScale, check_scale
 from ..english.syntax import (
     HalfPhrase,
     LexicalTree,
+    ModifiedNumeral,
     Numeral,
     OrdinalPhrase,
     PostposedHalfPhrase,
     SequencePhrase,
-    SignedPhrase,
+    SignPhrase,
     UnsignedNumeral,
 )
-from ..expressions import Expr
-from ..interpretation.english import counting_unit
+from ..expressions import Expr, Neg, Pos
+from ..interpretation.english import counting_unit, signed_phrase
 from ..preferences import Preference, select
 from ..reading import (
     CardinalReading,
@@ -55,6 +56,18 @@ TwoPartStrategy = Callable[[str, Optional[str]], Iterable[str]]
 JoinStrategy = Callable[[tuple[str, ...]], Iterable[str]]
 
 Cardinal, Ordinal = 0, 1
+
+
+def _split_markers(phrase: LexicalTree) -> tuple[list[Lexeme], LexicalTree]:
+    """Collect outer signs and the optional inner adjective in spoken order."""
+    markers = []
+    while isinstance(phrase, SignPhrase):
+        markers.append(phrase.head)
+        phrase = phrase.complement
+    if isinstance(phrase, ModifiedNumeral):
+        markers.append(phrase.adjective)
+        phrase = phrase.head
+    return markers, phrase
 
 
 def syndeton(parts: Iterable[str], *,
@@ -126,7 +139,7 @@ class Writer:
                  fuse_score: bool = False,
                  two_part_strategy: Optional[TwoPartStrategy] = None,
                  join_strategy: Optional[JoinStrategy] = None,
-                 negative_strategy: Callable[[str], str] = negative,
+                 negative_strategy: Callable[[str], str] = minus,
                  preference: Optional[Preference] = None,
                  reading_preference: Optional[ReadingPreference] = None):
         '''
@@ -144,7 +157,7 @@ class Writer:
             e.g. "one hundred and eighteen" vs "one hundred eighteen"
             Shall return an iterable of strings.
 
-        `negative_strategy`: How to handle negative numbers.
+        `negative_strategy`: Use `minus` by default or pass `negative` for the adjective.
 
         `preference`: Rank phrases by their arithmetic interpretations.
 
@@ -218,12 +231,14 @@ class Writer:
         lexemes, text, changes = realisation.render(
             phrase, inverted=inverted, omit_initial_one=omit_initial_one,
             fuse_score=self.fuse_score)
-        base = phrase.base if isinstance(phrase, OrdinalPhrase) else phrase
         if self._grouped:
             parts = tuple(self._parts(phrase, omit_initial_one=omit_initial_one))
             formatted = ' '.join(self.join_strategy(parts))
-        elif isinstance(base, SignedPhrase) and self._uses_custom_negative(base.marker):
-            formatted = self.negative_strategy(text.removeprefix(base.marker.lemma + " "))
+        elif self.negative_strategy not in (negative, minus):
+            markers, _ = _split_markers(phrase.base if isinstance(phrase, OrdinalPhrase) else phrase)
+            formatted = text.split(" ", len(markers))[-1]
+            for marker in reversed(markers):
+                formatted = self._format_marker(marker, formatted)
         else:
             formatted = text
         if formatted != text:
@@ -285,8 +300,10 @@ class Writer:
     def _marker(self) -> Lexeme:
         return MINUS if self.negative_strategy is minus else NEGATIVE
 
-    def _uses_custom_negative(self, marker: Lexeme) -> bool:
-        return marker in NEGATIVE_MARKERS and self.negative_strategy not in (negative, minus)
+    def _format_marker(self, marker: Lexeme, words: str) -> str:
+        if marker in NEGATIVE_MARKERS and self.negative_strategy not in (negative, minus):
+            return self.negative_strategy(words)
+        return f"{marker.lemma} {words}"
 
     def _choices(self, value: int, phrases: Phrases, *, context: str = "number") -> Iterable[Expr]:
         """Keep the actual constituent tree for each arithmetic projection."""
@@ -303,11 +320,16 @@ class Writer:
             grouped = unit is not None and unit not in self.scale.vocabulary()
             context = "things" if grouped else "number"
 
+        if isinstance(value, (Pos, Neg)):
+            if context == "things":
+                raise ValueError("expected an unsigned count")
+            operand = self._choose(value.operand, phrases, context=context, allow_halves=allow_halves)
+            phrases[value] = signed_phrase(value, phrases[operand], self._marker)
+            return value
+
         def choices(n: int):
             for tree in self._choices(n, phrases, context=context):
-                phrase = phrases[tree]
-                if isinstance(phrase, SignedPhrase):
-                    phrase = phrase.complement
+                _, phrase = _split_markers(phrases[tree])
                 if allow_halves or not isinstance(phrase, (HalfPhrase, PostposedHalfPhrase)):
                     yield tree
 
@@ -363,9 +385,7 @@ class Writer:
 
         def signed(marker: Lexeme, complement: tuple[str, ...]) -> tuple[str, ...]:
             words = ' '.join(self.join_strategy(complement))
-            if self._uses_custom_negative(marker):
-                return (self.negative_strategy(words),)
-            return (f"{marker.lemma} {words}",)
+            return (self._format_marker(marker, words),)
 
         order = realisation.Lineariser[str](
             word=lambda word: (word.lemma,),
@@ -376,13 +396,12 @@ class Writer:
         )
         if isinstance(tree, OrdinalPhrase):
             # Inflect the final group before a sign strategy can wrap it in punctuation.
-            base = tree.base
-            if isinstance(base, SignedPhrase):
-                parts = order(base.complement)
-            else:
-                parts = order(base, omit_initial_one=omit_initial_one)
+            markers, magnitude = _split_markers(tree.base)
+            parts = order(magnitude, omit_initial_one=omit_initial_one and not markers)
             parts = (*parts[:-1], realisation.ordinal_form(parts[-1], zero="zeroeth"))
-            yield from signed(base.marker, parts) if isinstance(base, SignedPhrase) else parts
+            for marker in reversed(markers):
+                parts = signed(marker, parts)
+            yield from parts
         else:
             yield from order(tree, omit_initial_one=omit_initial_one)
 

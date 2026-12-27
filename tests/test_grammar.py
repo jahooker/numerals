@@ -23,6 +23,7 @@ assert english.realise(next(english.generate_ordinals(21))) == "twenty-first"
 word = spanish.Lexeme("veintiuno")
 phrase = spanish.NumeralPhrase(word, spanish.MIL, word)
 assert next(spanish.generate(21_021)) == phrase
+assert spanish.realise(spanish.SignPhrase(spanish.PLUS, phrase)) == "más veintiún mil veintiuno"
 assert spanish.realise(phrase) == "veintiún mil veintiuno"
 assert spanish.realise(phrase, gender="feminine") == "veintiuna mil veintiuna"
 assert japanese.realise(next(japanese.generate(21))).hiragana == "にじゅういち"
@@ -37,12 +38,19 @@ import sys
 from numerals import english, japanese, recognise, spanish
 phrase, = recognise("fifteen hundred", "en")
 assert phrase == english.NumeralPhrase(english.Lexeme("fifteen"), english.Lexeme("hundred"))
+assert recognise("minus zero", "en") == (english.SignPhrase(english.MINUS, english.ZERO),)
+assert recognise("cero negativo", "es") == (spanish.ModifiedNumeral(spanish.NEGATIVO, spanish.ZERO),)
 assert english.realise(phrase) == "fifteen hundred"
 assert recognise("fifteen hundredth", "en") == (english.OrdinalPhrase(phrase),)
 assert recognise("fifteen hundred thousand", "en") == ()
+assert recognise("minus negative fifteen hundred", "en") == (
+    english.SignPhrase(english.MINUS, english.ModifiedNumeral(english.NEGATIVE, phrase)),)
 phrase, = recognise("veintiún mil veintiuno", "es")
 assert phrase.pre_head == phrase.post_head == spanish.Lexeme("veintiuno")
 assert spanish.realise(phrase, gender="feminine") == "veintiuna mil veintiuna"
+assert recognise("veintiún mil veintiuno positivo", "es") == (spanish.ModifiedNumeral(spanish.POSITIVO, phrase),)
+assert recognise("menos veintiún mil veintiuno negativo", "es") == (
+    spanish.SignPhrase(spanish.MINUS, spanish.ModifiedNumeral(spanish.NEGATIVO, phrase)),)
 phrase, = recognise("ろっぴゃく", "ja")
 assert phrase.kanji == "六百"
 assert japanese.realise(phrase).hiragana == "ろっぴゃく"
@@ -74,6 +82,7 @@ from numerals import spanish
 phrase = spanish.NumeralPhrase(None, spanish.Lexeme("quinientos"),
                                spanish.TensCompound(spanish.Lexeme("treinta"), spanish.ONE))
 assert spanish.denote(phrase) == 531
+assert spanish.denote(spanish.ModifiedNumeral(spanish.POSITIVO, phrase)) == 531
 assert "numerals.writers" not in sys.modules
 for module in ("generation", "realisation", "parsing"):
     assert "numerals.spanish." + module not in sys.modules
@@ -111,6 +120,74 @@ with patch("numerals.expressions.evaluate", side_effect=AssertionError):
         ]:
             for text in texts:
                 self.assertEqual(parse_all(text, code), (), text)
+
+
+class SignConstructions(unittest.TestCase):
+    def test_heads_and_selection(self):
+        for lang, positive, negative in ((english, english.POSITIVE, english.NEGATIVE),
+                                         (spanish, spanish.POSITIVO, spanish.NEGATIVO)):
+            one = lang.ONE
+            sign = lang.SignPhrase(lang.MINUS, one)
+            modified = lang.ModifiedNumeral(negative, one)
+            self.assertEqual((sign.head, sign.complement), (lang.MINUS, one))
+            self.assertEqual((modified.adjective, modified.head), (negative, one))
+            self.assertEqual(lang.interpret(sign), lang.interpret(modified))
+            for inner in (sign, modified):
+                self.assertEqual(lang.SignPhrase(lang.MINUS, inner).complement, inner)
+                with self.assertRaises(ValueError):
+                    lang.ModifiedNumeral(negative, inner)
+            for bad in (lang.AND, lang.PLUS, positive):
+                with self.subTest(lang=lang, bad=bad):
+                    with self.assertRaises(ValueError):
+                        lang.SignPhrase(lang.MINUS, bad)
+                    with self.assertRaises(ValueError):
+                        lang.ModifiedNumeral(negative, bad)
+            for adjective, operator in ((positive, lang.PLUS), (negative, lang.MINUS)):
+                with self.assertRaises(ValueError):
+                    lang.SignPhrase(adjective, one)
+                with self.assertRaises(ValueError):
+                    lang.ModifiedNumeral(operator, one)
+
+    def test_generation_respects_polarity_and_context(self):
+        for lang, positive, negative in ((english, english.POSITIVE, english.NEGATIVE),
+                                         (spanish, spanish.POSITIVO, spanish.NEGATIVO)):
+            for marker, wrong in ((positive, -1), (lang.PLUS, -1), (negative, 1), (lang.MINUS, 1)):
+                with self.subTest(lang=lang, marker=marker, n=wrong), self.assertRaises(ValueError):
+                    next(lang.generate(wrong, marker=marker))
+        with self.assertRaises(ValueError):
+            next(english.generate(12, marker=english.PLUS, context="things"))
+        with self.assertRaises(ValueError):
+            next(spanish.generate(2, preposed=True))
+
+    def test_adjectives_take_only_unsigned_heads(self):
+        for lang, forms in (("en", ("negative minus two", "negative negative two", "plus positive minus two")),
+                            ("es", ("negativo menos dos", "negativo negativo dos", "más positivo menos dos"))):
+            for text in forms:
+                self.assertEqual(recognise(text, lang), (), text)
+
+    def test_integer_generation_still_uses_at_most_one_marker(self):
+        for lang, positive, negative in ((english, english.POSITIVE, english.NEGATIVE),
+                                         (spanish, spanish.POSITIVO, spanish.NEGATIVO)):
+            one = lang.ONE
+            self.assertEqual(list(lang.generate(1)), [one])
+            self.assertEqual(list(lang.generate(-1)), [lang.SignPhrase(lang.MINUS, one)])
+            for n, operator, adjective in ((1, lang.PLUS, positive), (-1, lang.MINUS, negative)):
+                self.assertEqual(list(lang.generate(n, marker=operator)), [lang.SignPhrase(operator, one)])
+                self.assertEqual(list(lang.generate(n, marker=adjective)), [lang.ModifiedNumeral(adjective, one)])
+
+    def test_alternative_groupings_round_trip(self):
+        for lang, code, n, adjective in ((english, "en", 1500, english.NEGATIVE),
+                                         (spanish, "es", 10**9, spanish.NEGATIVO)):
+            magnitudes = list(lang.generate(n))
+            self.assertGreater(len(magnitudes), 1)
+            for marker, cls in ((lang.MINUS, lang.SignPhrase), (adjective, lang.ModifiedNumeral)):
+                phrases = list(lang.generate(-n, marker=marker))
+                self.assertEqual(phrases, [cls(marker, m) for m in magnitudes])
+                for phrase in phrases:
+                    result, = parse_all(lang.realise(phrase), code)
+                    self.assertEqual(result.lexical_tree, phrase)
+                    self.assertEqual(result.tree, lang.interpret(phrase))
+                    self.assertEqual(result.value, -n)
 
 
 class SpanishStructure(unittest.TestCase):

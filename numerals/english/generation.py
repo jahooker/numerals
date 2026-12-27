@@ -8,7 +8,7 @@ from .lexicon import (
     DIGITS,
     DOZEN,
     GROUP_HEADS,
-    NEGATIVE,
+    MINUS,
     NEGATIVE_MARKERS,
     ONE,
     SCORE,
@@ -23,10 +23,10 @@ from .syntax import (
     NumeralPhrase,
     OrdinalPhrase,
     PostposedHalfPhrase,
-    SignedPhrase,
     TensCompound,
     UnsignedNumeral,
     is_ordinal_base,
+    with_marker,
 )
 
 Unit = tuple[int, str]
@@ -75,19 +75,22 @@ def mixed_dozen_phrases(count: UnsignedNumeral) -> tuple[UnsignedNumeral, Unsign
     return (postposed, mixed) if count == ONE else (mixed, postposed)
 
 
-def _candidates(n: int, scale: type[Scale], marker: Lexeme, divide: Divide,
+def _candidates(n: int, scale: type[Scale], negative: Lexeme, divide: Divide,
                 choose: ChooseUnit, initial: Optional[Unit] = None, *,
-                context: str = "number", variants: bool = False) -> Iterator[Numeral]:
+                context: str = "number", variants: bool = False,
+                marker: Optional[Lexeme] = None) -> Iterator[Numeral]:
     """Offer the preferred wording of each construction unless variants are requested."""
     heads = scale_heads(scale)
     if scale is ShortScale:
         check_magnitude(n, max(EN) * 1000)
     else:
         check_integer(n)
-    if context == "things" and n < 0:
-        raise ValueError("expected a nonnegative count")
-    if n < 0 and marker not in NEGATIVE_MARKERS:
-        raise ValueError("a negative number requires a negative marker")
+    if marker is None and n < 0:
+        marker = negative
+    if context == "things" and marker is not None:
+        raise ValueError("expected an unsigned count")
+    if n != 0 and (marker in NEGATIVE_MARKERS) != (n < 0):
+        raise ValueError("marker disagrees with the number")
     if context not in ("number", "things"):
         raise ValueError(f"unknown English cardinal context {context!r}")
 
@@ -164,17 +167,20 @@ def _candidates(n: int, scale: type[Scale], marker: Lexeme, divide: Divide,
                 yield HalfPhrase(heads[unit], whole)
 
     for phrase in magnitudes(abs(n)):
-        yield SignedPhrase(marker, phrase) if n < 0 else phrase
+        yield with_marker(marker, phrase)
 
 
-def generate(n: int, *, scale: type[Scale] = ShortScale, context: str = "number") -> Iterator[Numeral]:
-    """Yield the licensed English phrases for n in default-first order."""
-    yield from _candidates(n, scale, NEGATIVE, divmod, largest_unit, context=context, variants=True)
+def generate(n: int, *, scale: type[Scale] = ShortScale, context: str = "number",
+             marker: Optional[Lexeme] = None) -> Iterator[Numeral]:
+    """Choose an explicit sign or adjective, defaulting to 'minus' only for n < 0."""
+    yield from _candidates(n, scale, MINUS, divmod, largest_unit, context=context,
+                           variants=True, marker=marker)
 
 
-def generate_ordinals(n: int, *, scale: type[Scale] = ShortScale) -> Iterator[OrdinalPhrase]:
+def generate_ordinals(n: int, *, scale: type[Scale] = ShortScale,
+                      marker: Optional[Lexeme] = None) -> Iterator[OrdinalPhrase]:
     """Yield the licensed English ordinal phrases for n in default-first order."""
-    for base in generate(n, scale=scale):
+    for base in generate(n, scale=scale, marker=marker):
         if is_ordinal_base(base):
             yield OrdinalPhrase(base)
 

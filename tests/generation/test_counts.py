@@ -21,7 +21,7 @@ from numerals.english import lexicon
 class Counts(unittest.TestCase):
     def test_ordinal_inflection_affects_only_the_final_word(self):
         for n, expected in [(2, 2), (4, 1), (20, 3), (21, 3), (22, 4), (70, 4),
-                            (200, 3), (-122, 11)]:
+                            (200, 3), (-122, 10)]:
             with self.subTest(n=n):
                 base = next(english.generate(n))
                 ordinal = english.OrdinalPhrase(base)
@@ -71,7 +71,7 @@ class Counts(unittest.TestCase):
 
     def test_counts_include_function_words_and_signs(self):
         for n, counts in [
-            (0, [(1, 2)]), (17, [(1, 3)]), (71, [(2, 4)]), (-107, [(5, 9)]),
+            (0, [(1, 2)]), (17, [(1, 3)]), (71, [(2, 4)]), (-107, [(5, 8)]),
             (6, [(1, 1), (3, 4)]), (12, [(1, 1), (2, 3), (2, 3)]),
             (1500, [(4, 6), (2, 4), (5, 6)]),
         ]:

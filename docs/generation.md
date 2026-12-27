@@ -190,7 +190,7 @@ or `spell` when starting from an integer.
 >>> spell(chosen, "en")
 'fifteen hundred'
 >>> spell(-1501, "en", preference=prefer_hundreds, ordinal=True)
-'negative fifteen hundred and first'
+'minus fifteen hundred and first'
 >>> spell(10**9, "es", preference=prefer_largest_unit)
 'un millardo'
 >>> spell(1521, "en", preference=prefer_fewest_lexemes("en"))
@@ -381,7 +381,7 @@ The [tests](../tests/) cover the Python interfaces and both command-line tools.
 The [guides and design notes](./) include the [style guide](style.md).
 The [experiments](../experiments/) explore alternative representations of integers.
 
-- [Expressions](../numerals/expressions.py) defines immutable, hashable nodes, the interpreter, recursive composition and regrouping. `Neg` scopes over the whole magnitude. Zero remainders are omitted. For bare *mil*, the interpreter supplies the one in 1 × 1,000.
+- [Expressions](../numerals/expressions.py) defines immutable, hashable nodes, the interpreter, recursive composition and regrouping. Each explicit unary sign contributes a `Pos` or `Neg` node. Regrouping preserves leading signs. Zero remainders are omitted. For bare *mil*, the interpreter supplies the one in 1 × 1,000.
 - [Analysis](../numerals/analysis.py) exposes the tree, its value, the selected lexical forms, changes and output. `explain()` prints these stages. The Japanese analysis also exposes `.kanji`, `.hiragana` and `.realised_tree`.
 - [Scales](../numerals/scales.py) computes short- and long-scale exponents and selects units by magnitude. [English](../numerals/english/scales.py) supplies scale names and [Spanish](../numerals/spanish/scales.py) supplies singular and plural forms.
 

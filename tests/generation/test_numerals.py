@@ -17,6 +17,7 @@ from numerals import (
     Atom,
     Mul,
     Neg,
+    Pos,
     analyse,
     as_hundreds,
     compose,
@@ -25,6 +26,7 @@ from numerals import (
     formula,
     japanese,
     prefer_hundreds,
+    prefer_largest_unit,
     prefer_sequence,
     regroup,
     spanish,
@@ -90,6 +92,23 @@ class LanguageInterfaces(unittest.TestCase):
 
 
 class Arithmetic(unittest.TestCase):
+    def test_unary_plus_preserves_the_operand_value(self):
+        zero = Atom(0)
+        forms = (zero, Pos(zero), Neg(zero))
+        self.assertEqual(len(set(forms)), 3)
+        self.assertEqual([formula(x) for x in forms], ["0", "+0", "−0"])
+        self.assertEqual({evaluate(x) for x in forms}, {0})
+        self.assertEqual(compose(0, EN), zero)
+        self.assertEqual(compose(2, EN), Atom(2))
+        tree = Pos(Neg(Add(Atom(2), Atom(3))))
+        self.assertEqual(evaluate(tree), -5)
+        self.assertEqual(formula(tree), "+−(2 + 3)")
+
+    def test_signed_regrouping_preserves_scope(self):
+        tree = Pos(Neg(compose(10**9, ES)))
+        self.assertEqual(regroup(tree, ES_MILLARDO), Pos(Neg(compose(10**9, ES_MILLARDO))))
+        self.assertEqual(prefer_largest_unit(tree), prefer_largest_unit(tree.operand.operand))
+
     def test_bracketing_changes_the_value(self):
         a, b, c = Atom(2), Atom(3), Atom(4)
         first = Neg(Mul(Add(a, b), c))
@@ -203,8 +222,8 @@ class EnglishLexicalisation(unittest.TestCase):
 
     def test_phrase_structure_and_sign(self):
         lex = english.Lexeme
-        expected = english.SignedPhrase(
-            lex("negative"),
+        expected = english.SignPhrase(
+            lex("minus"),
             english.NumeralPhrase(
                 pre_head=lex("one"),
                 head=lex("thousand"),
@@ -218,7 +237,7 @@ class EnglishLexicalisation(unittest.TestCase):
         result = analyse(-1521, "en", ordinal=True)
         self.assertEqual(result.lexical_tree, english.OrdinalPhrase(expected))
         self.assertEqual(result.tree, compose(-1521, EN))
-        self.assertEqual(result.text, "negative one thousand five hundred and twenty-first")
+        self.assertEqual(result.text, "minus one thousand five hundred and twenty-first")
 
     def test_factorisation_changes_the_head(self):
         tree = compose(1500, EN)
@@ -264,7 +283,7 @@ class English(unittest.TestCase):
         self.assertEqual(spell(first, "en"), "one thousand five hundred")
         self.assertEqual(spell(second, "en"), "fifteen hundred")
         self.assertEqual(spell(as_hundreds(compose(-1905, EN)), "en"),
-                         "negative nineteen hundred and five")
+                         "minus nineteen hundred and five")
         for n in (999, 10_000):
             with self.assertRaises(ValueError):
                 as_hundreds(compose(n, EN))
@@ -274,7 +293,7 @@ class English(unittest.TestCase):
                             (21, "twenty-first"), (80, "eightieth"),
                             (200, "two hundredth"), (201, "two hundred and first"),
                             (21_000, "twenty-one thousandth"),
-                            (-102, "negative one hundred and second")]:
+                            (-102, "minus one hundred and second")]:
             self.assertEqual(spell(n, "en", ordinal=True), expected)
         self.assertIn("one → first", analyse(21, "en", ordinal=True).explain())
 
@@ -298,7 +317,7 @@ class SpanishLexicalisation(unittest.TestCase):
 
     def test_bare_mil_and_lexical_hundreds(self):
         lex = spanish.Lexeme
-        expected = spanish.NegativePhrase(
+        expected = spanish.SignPhrase(
             lex("menos"),
             spanish.NumeralPhrase(
                 pre_head=None,

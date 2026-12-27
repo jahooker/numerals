@@ -14,7 +14,8 @@ from .lexicon import (
     ONE,
     SCORE,
     SCORE_REMAINDERS,
-    SIGN_MARKERS,
+    SIGN_ADJECTIVES,
+    SIGNS,
     TENS_WORDS,
     ZERO,
     A,
@@ -49,7 +50,7 @@ class HalfPhrase:
     def __post_init__(self):
         _require_head(self.head)
         if self.whole is not None:
-            _require_positive(self.whole)
+            _require_nonzero(self.whole)
 
 
 @dataclass(frozen=True)
@@ -79,9 +80,9 @@ class NumeralPhrase:
                 raise ValueError("only score accepts a remainder from one to nineteen")
             if self.pre_head == A:
                 return
-        _require_positive(self.pre_head)
+        _require_nonzero(self.pre_head)
         if self.post_head is not None:
-            _require_positive(self.post_head)
+            _require_nonzero(self.post_head)
 
 
 @dataclass(frozen=True)
@@ -102,27 +103,56 @@ class PostposedHalfPhrase:
 UnsignedNumeral = Lexeme | TensCompound | NumeralPhrase | HalfPhrase | PostposedHalfPhrase
 
 
-def _require_positive(part: UnsignedNumeral) -> None:
-    if isinstance(part, Lexeme) and part in CARDINAL_WORDS and part != ZERO:
+def _require_unsigned(part: UnsignedNumeral) -> None:
+    if isinstance(part, Lexeme) and part in CARDINAL_WORDS:
         return
     if not isinstance(part, (TensCompound, NumeralPhrase, HalfPhrase, PostposedHalfPhrase)):
+        raise ValueError("expected an unsigned numeral")
+
+
+def _require_nonzero(part: UnsignedNumeral) -> None:
+    _require_unsigned(part)
+    if part == ZERO:
         raise ValueError("expected a nonzero unsigned numeral")
 
 
 @dataclass(frozen=True)
-class SignedPhrase:
-    """An explicit sign applies to the whole nonzero unsigned numeral."""
+class SignPhrase:
+    """A sign takes any numeral, including zero and already signed numerals."""
 
-    marker: Lexeme
-    complement: UnsignedNumeral
+    head: Lexeme
+    complement: Numeral
 
     def __post_init__(self):
-        if self.marker not in SIGN_MARKERS:
-            raise ValueError("expected a sign marker")
-        _require_positive(self.complement)
+        if self.head not in SIGNS:
+            raise ValueError("expected plus or minus")
+        if not isinstance(self.complement, (SignPhrase, ModifiedNumeral)):
+            _require_unsigned(self.complement)
 
 
-Numeral = UnsignedNumeral | SignedPhrase
+@dataclass(frozen=True)
+class ModifiedNumeral:
+    """A polarity adjective modifies the whole numeral, which is the head."""
+
+    adjective: Lexeme
+    head: UnsignedNumeral
+
+    def __post_init__(self):
+        if self.adjective not in SIGN_ADJECTIVES:
+            raise ValueError("expected positive or negative")
+        _require_unsigned(self.head)
+
+
+Numeral = UnsignedNumeral | SignPhrase | ModifiedNumeral
+
+
+def with_marker(marker: Optional[Lexeme], magnitude: UnsignedNumeral) -> Numeral:
+    """Use the same lexical distinction in generation and recognition."""
+    if marker is None:
+        return magnitude
+    if marker in SIGN_ADJECTIVES:
+        return ModifiedNumeral(marker, magnitude)
+    return SignPhrase(marker, magnitude)
 
 
 def is_ordinal_base(phrase: Numeral) -> bool:
@@ -132,8 +162,8 @@ def is_ordinal_base(phrase: Numeral) -> bool:
             return phrase in CARDINAL_WORDS
         case TensCompound():
             return True
-        case SignedPhrase(_, complement):
-            return is_ordinal_base(complement)
+        case SignPhrase(_, magnitude) | ModifiedNumeral(_, magnitude):
+            return is_ordinal_base(magnitude)
         case NumeralPhrase(pre_head, head, post_head):
             return (head not in COUNTING_HEADS and is_ordinal_base(pre_head)
                     and (post_head is None or is_ordinal_base(post_head)))

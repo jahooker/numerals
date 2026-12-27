@@ -406,26 +406,50 @@ strings. Use `.lexical_tree` to inspect their roles before ordering.
 
 ### Signed phrases
 
-*One*, *positive one* and *plus one* all denote 1. A `SignedPhrase`
-records an explicit sign word so that we can recover the speaker's wording.
-The sign applies to the whole unsigned numeral.
+In *minus two*, *minus* heads a `SignPhrase` and *two* is its complement.
+In *negative two*, *two* heads a `ModifiedNumeral` and *negative* is its adjective.
+The same distinction applies to *plus* and *positive*.
+These constructors replace the former English `SignedPhrase`.
 
 ```pycon
->>> from numerals.english import MINUS, NEGATIVE, ONE, PLUS, POSITIVE, SignedPhrase
->>> signs = (POSITIVE, PLUS, NEGATIVE, MINUS)
->>> phrases = [SignedPhrase(marker, ONE) for marker in signs]
+>>> from numerals import recognise
+>>> from numerals.english import MINUS, NEGATIVE, ONE, PLUS, POSITIVE, ModifiedNumeral, SignPhrase
+>>> phrases = [ModifiedNumeral(POSITIVE, ONE), SignPhrase(PLUS, ONE),
+...            ModifiedNumeral(NEGATIVE, ONE), SignPhrase(MINUS, ONE)]
 >>> [english.realise(p) for p in phrases]
 ['positive one', 'plus one', 'negative one', 'minus one']
 >>> [english.denote(p) for p in phrases]
 [1, 1, -1, -1]
->>> english.interpret(phrases[0]) == english.interpret(ONE)
+>>> all(recognise(english.realise(p), "en") == (p,) for p in phrases)
 True
+>>> minus, = english.generate(-1)
+>>> minus.head == MINUS and minus.complement == ONE
+True
+>>> modified, = english.generate(-1, marker=NEGATIVE)
+>>> modified.head == ONE and modified.adjective == NEGATIVE
+True
+>>> english.interpret(minus) == english.interpret(modified)
+True
+>>> english.realise(next(english.generate_ordinals(22, marker=PLUS)))
+'plus twenty-second'
 
 ```
 
-By default, `english.generate` leaves positive numbers unsigned and uses
-*negative* for negative numbers. The grammar requires a nonzero complement
-and allows only one sign.
+English spells `Pos` and `Neg` with *plus* and *minus* by default.
+For example, `Pos(Neg(Atom(2)))` gives *plus minus two*.
+To use *negative*, pass `marker=NEGATIVE` to `english.generate` or
+construct `Writer(negative_strategy=english.negative)`.
+
+By default, `english.generate` leaves positive integers unsigned.
+Integer generation supplies at most one marker.
+For nonzero numbers, an explicit `marker` must agree with the integer.
+[Zero](parsing.md#signed-zero) allows either polarity and defaults to *zero*.
+For example, `english.generate(0, marker=MINUS)` yields `SignPhrase(MINUS, english.ZERO)`.
+Recognition also accepts [nested signs](parsing.md#nested-signs).
+For example, *minus negative one* has a `SignPhrase` around a `ModifiedNumeral`.
+The reverse order, *negative minus one*, fails because an adjective takes an unsigned head.
+Counts in `context="things"` are unsigned.
+An ordinal wraps the whole construction.
 
 ### Ordinal phrases
 
@@ -532,7 +556,7 @@ Both styles can select the same lexical tree and punctuate it differently.
 joining strategy supplies punctuation and conjunctions.
 
 ```pycon
->>> from numerals.english import LongScale, Writer, asyndeton, minus
+>>> from numerals.english import LongScale, Writer, asyndeton, negative
 >>> from numerals import analyse
 >>> writer = Writer(two_part_strategy=Writer.tens_first)
 >>> result = analyse(1521, "en")
@@ -547,9 +571,9 @@ True
 >>> result.text
 'one thousand five hundred and twenty-one'
 >>> custom = Writer(scale=LongScale, two_part_strategy=Writer.tens_first,
-...                 join_strategy=asyndeton, negative_strategy=minus)
+...                 join_strategy=asyndeton, negative_strategy=negative)
 >>> custom.cardinal(-(10**12 + 21))
-'minus one billion twenty-one'
+'negative one billion twenty-one'
 
 ```
 
@@ -604,7 +628,7 @@ An unknown word raises `ValueError` when its syllables are counted.
 >>> writer.cardinal(2000)
 'twenty hundred'
 >>> tuple(writer.parts(-2000, vocabulary_item_choice_function=Writer.default_choice_function))
-('negative two thousand',)
+('minus two thousand',)
 
 ```
 

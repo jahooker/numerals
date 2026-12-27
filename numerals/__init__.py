@@ -26,6 +26,7 @@ if TYPE_CHECKING:
         Half,
         Mul,
         Neg,
+        Pos,
         compose,
         evaluate,
         formula,
@@ -61,7 +62,7 @@ _EXPORTS = {
         "EN", "ReadingAnalysis", "as_hundreds", "prefer_dozens", "prefer_gross", "prefer_halves",
         "prefer_hundreds", "prefer_myriad", "prefer_score", "prefer_sequence", "prefer_year",
     ),
-    "expressions": ("Add", "Atom", "Expr", "Half", "Mul", "Neg", "compose", "evaluate", "formula", "regroup",),
+    "expressions": ("Add", "Atom", "Expr", "Half", "Mul", "Neg", "Pos", "compose", "evaluate", "formula", "regroup",),
     "generation": (
         "analyse", "decompositions", "lexeme_count", "prefer_fewest_lexemes", "prefer_fewest_syllables",
         "readings", "spell", "syllable_count",

@@ -31,6 +31,13 @@ class Mul:
 
 
 @dataclass(frozen=True)
+class Pos:
+    """Explicit unary plus. Its operand can itself be negative."""
+
+    operand: Expr
+
+
+@dataclass(frozen=True)
 class Neg:
     operand: Expr
 
@@ -42,7 +49,7 @@ class Half:
     operand: Expr
 
 
-Expr = Atom | Add | Mul | Neg | Half
+Expr = Atom | Add | Mul | Pos | Neg | Half
 
 
 def evaluate(expr: Expr) -> int:
@@ -54,6 +61,8 @@ def evaluate(expr: Expr) -> int:
             return evaluate(a) + evaluate(b)
         case Mul(a, b):
             return evaluate(a) * evaluate(b)
+        case Pos(x):
+            return +evaluate(x)
         case Neg(x):
             return -evaluate(x)
         case Half(x):
@@ -75,6 +84,8 @@ def formula(expr: Expr) -> str:
                 return f"({show(a)} + {show(b)})"
             case Mul(a, b):
                 return f"({show(a)} × {show(b)})"
+            case Pos(child):
+                return f"+{show(child)}"
             case Neg(child):
                 return f"−{show(child)}"
             case Half(child):
@@ -121,5 +132,7 @@ def compose_by(n: int, split: Callable[[int], tuple[int, int, int]]) -> Expr:
 
 
 def regroup(expr: Expr, units: Iterable[int]) -> Expr:
-    """Choose a new factorisation of the same integer."""
+    """Choose a new factorisation of the magnitude, preserving leading signs."""
+    if isinstance(expr, (Pos, Neg)):
+        return type(expr)(regroup(expr.operand, units))
     return compose(evaluate(expr), units)

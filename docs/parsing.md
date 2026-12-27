@@ -128,7 +128,7 @@ Omitted options are inferred. Supply the same options as for `spell` to narrow t
 ```pycon
 >>> tree = parse("negative twenty-first", "en")
 >>> spell(tree, "en", ordinal=True)
-'negative twenty-first'
+'minus twenty-first'
 >>> parse("one and twenty", "en") == parse("twenty-one", "en")
 True
 >>> parse("veintiún mil veintiuno", "es") == compose(21_021, ES)
@@ -154,7 +154,7 @@ python3 -m numerals --parse -l ja --context age はたち 二十一歳
 
 ## How the parser works
 
-[The shared parser](../numerals/parsing/__init__.py) normalises the input and asks the selected language to recognise a complete numeral. A negative marker applies to the entire tree, including when it follows a Spanish numeral.
+[The shared parser](../numerals/parsing/__init__.py) normalises the input and asks the selected language to recognise a complete numeral.
 
 [English](../numerals/english/parsing.py) recovers the cardinal lemma of a final ordinal and tries the permissible word orders. Both *twenty-one* and *one and twenty* give the same `TensCompound`. The parser splits larger phrases at their highest scale head. The position of a head limits which pre-head dependents it allows. *Fifteen hundred* can be a complete count, but a nested *hundred* in this grammar takes a single digit. This rules out *fifteen hundred thousand* before [interpretation](../numerals/interpretation/english.py).
 
@@ -238,13 +238,98 @@ Each phrase must reproduce the complete input. This checks *and*, hyphens, agree
 
 Input is lowercased, normalised to Unicode NFC and stripped of excess whitespace. Accents, punctuation and word boundaries still matter. For example, the British grammar accepts *one hundred and five* and rejects *one hundred five*.
 
+## Nested signs
+
+In *menos negativo dos*, *menos* takes the whole of *negativo dos* as its
+complement. The grammar allows an operator to take another operator or a
+modified numeral. A polarity adjective requires an unsigned head.
+
+```pycon
+>>> from numerals import Atom, Neg, Pos, spanish as es
+>>> two, = es.generate(2)
+>>> inner = es.ModifiedNumeral(es.NEGATIVO, two, preposed=True)
+>>> recognise("menos negativo dos", "es") == (es.SignPhrase(es.MINUS, inner),)
+True
+>>> recognise("negativo menos dos", "es")
+()
+>>> result, = parse_all("menos negativo dos", "es")
+>>> result.tree == Neg(Neg(Atom(2))) == parse("minus negative two", "en")
+True
+>>> result.tree == parse("menos menos dos", "es") == parse("menos dos negativo", "es")
+True
+>>> es.realise(result.lexical_tree), es.spell(result.value)
+('menos negativo dos', 'dos')
+
+```
+
+Each explicit sign contributes one operator to the arithmetic expression.
+*Plus* and *positive* contribute `Pos`, while *minus* and *negative* contribute `Neg`.
+Unary plus leaves the value of its operand unchanged, even if that value is negative.
+
+```pycon
+>>> mixed = parse("plus minus two", "en")
+>>> mixed == parse("más negativo dos", "es") == Pos(Neg(Atom(2)))
+True
+>>> from numerals import evaluate, formula
+>>> formula(mixed), evaluate(mixed)
+('+−2', -2)
+
+```
+
+English defaults to *plus* for `Pos` and *minus* for `Neg`.
+Spanish defaults to *más* and *menos* respectively.
+To reproduce the wording, realise the recognised lexical tree.
+Generating from an integer supplies at most one marker, so the list of readings stays finite.
+As with other recursive trees, Python's recursion limit constrains how deeply signs can nest.
+
+## Signed zero
+
+Zero can take a sign or an adjective in both grammars.
+Compare the phrase, its arithmetic expression and its integer value.
+
+```pycon
+>>> from numerals import english as en
+>>> result, = parse_all("negative zero", "en")
+>>> result.lexical_tree == en.ModifiedNumeral(en.NEGATIVE, en.ZERO)
+True
+>>> result.tree == Neg(Atom(0)) == parse("cero negativo", "es")
+True
+>>> en.realise(result.lexical_tree), en.spell(result.tree), en.spell(result.value)
+('negative zero', 'minus zero', 'zero')
+>>> parse("plus zero", "en") == parse("cero positivo", "es") == Pos(Atom(0))
+True
+>>> parse("zero", "en") == parse("cero", "es") == Atom(0)
+True
+>>> parse("menos negativo cero", "es") == Neg(Neg(Atom(0)))
+True
+
+```
+
+All three expressions evaluate to the same integer, `0`.
+To specify the wording, construct a phrase or pass a marker to the generator.
+
+```pycon
+>>> en.realise(next(en.generate(0, marker=en.PLUS)))
+'plus zero'
+>>> es.realise(next(es.generate(0, marker=es.NEGATIVO, preposed=True)))
+'negativo cero'
+
+```
+
+The nonzero constraint on dependents inside compounds still excludes
+*zero hundred* and *cero mil*.
+
 ## Scope and tests
 
 The parser recognises complete arithmetic numerals. It does not extract
 numbers from running prose. Sequential readings such as *nineteen oh one*
 belong to [generation from digit strings](english.md#read-english-digit-strings-and-years).
-The Spanish parser accepts both initial *menos* and a final *negativo* or
-*negativa*.
+English and Spanish recognition distinguish `SignPhrase` (*minus two*, *menos dos*)
+from `ModifiedNumeral` (*negative two*, *dos negativo*).
+Spanish also accepts *negativo dos* for a standalone number.
+The recovered adjective position survives realisation.
+The [Spanish examples](spanish-linguistic-structure.md) cover agreement and explicit positives.
+Both grammars exclude repeated adjectives and binary arithmetic.
 
 The [parsing tests](../tests/test_parsing.py) cover alternative decompositions,
 invalid expressions, ambiguity and round trips. For a supported analysis

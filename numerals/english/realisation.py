@@ -20,11 +20,12 @@ from .lexicon import (
 from .syntax import (
     HalfPhrase,
     LexicalTree,
+    ModifiedNumeral,
     NumeralPhrase,
     OrdinalPhrase,
     PostposedHalfPhrase,
     SequencePhrase,
-    SignedPhrase,
+    SignPhrase,
     TensCompound,
     UnsignedNumeral,
 )
@@ -50,8 +51,8 @@ class Lineariser(Generic[T]):
                 return self.compound(tree, None)
             case Lexeme():
                 return self.word(tree)
-            case SignedPhrase(marker, complement):
-                return self.signed(marker, self(complement))
+            case SignPhrase(marker, magnitude) | ModifiedNumeral(marker, magnitude):
+                return self.signed(marker, self(magnitude))
             case SequencePhrase(parts):
                 return tuple(item for part in parts for item in self(part))
             case TensCompound(tens, units):
