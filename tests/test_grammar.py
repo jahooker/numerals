@@ -36,6 +36,11 @@ for name in sys.modules:
         self.check_imports("""
 import sys
 from numerals import english, japanese, recognise, spanish
+from numerals.english.parsing import reading_phrases
+year, = reading_phrases("nineteen oh one", "year")
+assert isinstance(year, english.SequencePhrase)
+assert isinstance(year.parts[1], english.SequencePhrase)
+assert english.realise(year) == "nineteen oh one"
 phrase, = recognise("fifteen hundred", "en")
 assert phrase == english.NumeralPhrase(english.Lexeme("fifteen"), english.Lexeme("hundred"))
 assert recognise("minus zero", "en") == (english.SignPhrase(english.MINUS, english.ZERO),)

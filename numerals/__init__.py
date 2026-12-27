@@ -5,10 +5,9 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from . import english, japanese, spanish
-    from .analysis import Analysis
+    from .analysis import Analysis, ReadingAnalysis
     from .english import (
         EN,
-        ReadingAnalysis,
         as_hundreds,
         prefer_dozens,
         prefer_gross,
@@ -43,23 +42,32 @@ if TYPE_CHECKING:
         syllable_count,
     )
     from .japanese import JA
-    from .parsing import AmbiguousNumeralError, ParseError, parse, parse_all, recognise
+    from .parsing import (
+        AmbiguousNumeralError,
+        ParseError,
+        parse,
+        parse_all,
+        parse_all_readings,
+        parse_reading,
+        recognise,
+    )
     from .preferences import Preference, prefer_largest_unit, select
     from .reading import (
-        CardinalReading,
-        DigitReading,
+        NumberSequence,
         Reading,
         ReadingPreference,
-        SequenceReading,
+        ReadingValue,
         digits,
+        interpret_reading,
+        sequence,
     )
     from .spanish import ES, ES_MILLARDO
 
 # Keep all three grammars usable without loading arithmetic.
 _EXPORTS = {
-    "analysis": ("Analysis",),
+    "analysis": ("Analysis", "ReadingAnalysis"),
     "english": (
-        "EN", "ReadingAnalysis", "as_hundreds", "prefer_dozens", "prefer_gross", "prefer_halves",
+        "EN", "as_hundreds", "prefer_dozens", "prefer_gross", "prefer_halves",
         "prefer_hundreds", "prefer_myriad", "prefer_score", "prefer_sequence", "prefer_year",
     ),
     "expressions": ("Add", "Atom", "Expr", "Half", "Mul", "Neg", "Pos", "compose", "evaluate", "formula", "regroup",),
@@ -68,10 +76,12 @@ _EXPORTS = {
         "readings", "spell", "syllable_count",
     ),
     "japanese": ("JA",),
-    "parsing": ("AmbiguousNumeralError", "ParseError", "parse", "parse_all", "recognise",),
+    "parsing": (
+        "AmbiguousNumeralError", "ParseError", "parse", "parse_all", "parse_all_readings", "parse_reading", "recognise",
+    ),
     "preferences": ("Preference", "prefer_largest_unit", "select",),
     "reading": (
-        "CardinalReading", "DigitReading", "Reading", "ReadingPreference", "SequenceReading", "digits",
+        "NumberSequence", "Reading", "ReadingPreference", "ReadingValue", "digits", "interpret_reading", "sequence",
     ),
     "spanish": ("ES", "ES_MILLARDO",),
 }

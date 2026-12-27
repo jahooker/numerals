@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Optional
 
 from .expressions import Expr, evaluate, formula
 from .preferences import Preference, select
+from .reading import Reading, ReadingValue, describe, digits, interpret_reading
 
 if TYPE_CHECKING:
     from . import english, japanese, spanish
@@ -38,6 +39,28 @@ class Analysis:
 @dataclass(frozen=True, kw_only=True)
 class EnglishAnalysis(Analysis):
     lexical_tree: english.LexicalTree
+
+
+@dataclass(frozen=True)
+class ReadingAnalysis:
+    """A reading paired with its context-dependent realisation."""
+
+    reading: Reading
+    lexical_tree: english.LexicalTree
+    lexemes: tuple[str, ...]
+    text: str
+
+    @property
+    def value(self) -> ReadingValue:
+        return interpret_reading(self.reading)
+
+    @property
+    def digits(self) -> str:
+        return digits(self.reading)
+
+    def explain(self) -> str:
+        return (f"Reading  {describe(self.reading)}\nDigits   {self.digits}\n"
+                f"Lexemes  {' + '.join(self.lexemes)}\nResult   {self.text}")
 
 
 @dataclass(frozen=True, kw_only=True)

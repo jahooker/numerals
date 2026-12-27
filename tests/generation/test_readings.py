@@ -6,19 +6,27 @@ from itertools import product
 from numerals import (
     EN,
     Add,
+    AmbiguousNumeralError,
     Atom,
-    CardinalReading,
-    DigitReading,
+    Expr,
+    Half,
     Mul,
     Neg,
+    NumberSequence,
+    ParseError,
     Pos,
     ReadingAnalysis,
-    SequenceReading,
     analyse,
     compose,
     decompositions,
     digits,
     english,
+    evaluate,
+    interpret_reading,
+    parse,
+    parse_all,
+    parse_all_readings,
+    parse_reading,
     prefer_dozens,
     prefer_gross,
     prefer_hundreds,
@@ -28,6 +36,7 @@ from numerals import (
     prefer_year,
     readings,
     select,
+    sequence,
     spell,
 )
 from numerals.english import Scale, Writer, minus
@@ -39,17 +48,76 @@ class DecimalReadings(unittest.TestCase):
         self.assertEqual(spell("0", "en"), "oh")
         self.assertEqual(spell("2012", "en"), "two oh one two")
         self.assertEqual(spell(2012, "en", context="digits"), "two oh one two")
-        self.assertEqual(analyse("01", "en").reading,
-                         SequenceReading((DigitReading("0"), DigitReading("1"))))
-        self.assertEqual(spell(CardinalReading(Atom(0)), "en"), "zero")
-        self.assertEqual(spell(DigitReading("0"), "en"), "oh")
+        self.assertEqual(analyse("01", "en").reading, NumberSequence((Atom(0), Atom(1))))
+
+    def test_single_zero_is_contextual(self):
+        zero = Atom(0)
+        self.assertEqual(spell(zero, "en"), "zero")
+        for context, word in [("number", "zero"), ("year", "zero"),
+                              ("digits", "oh"), ("pairs", "oh")]:
+            with self.subTest(context=context):
+                self.assertEqual(list(readings(0, "en", context=context)), [zero])
+                self.assertEqual(spell(zero, "en", context=context), word)
+                self.assertEqual(english.lexicalise(zero, context=context), english.Lexeme(word))
+                result, = parse_all_readings(word, "en", context=context)
+                self.assertEqual(result.reading, zero)
+                self.assertEqual(result.lexemes, (word,))
+                self.assertEqual(result.text, word)
+                other = "oh" if word == "zero" else "zero"
+                self.assertEqual(parse_all_readings(other, "en", context=context), ())
+
+    def test_digit_names_belong_to_the_writer_and_context(self):
+        writer = Writer()
+        writer.digit_names.update({"0": "nought", "1": "ace"})
+        self.assertEqual(writer.spell("0"), "nought")
+        self.assertEqual(writer.phonenumberlike("0"), "nought")
+        self.assertEqual(writer.bunched("0", step=2), "nought")
+        self.assertEqual(writer.digitwise(0), "zero")
+        self.assertEqual(writer.spell("01"), "nought ace")
+        self.assertEqual(writer.spell("01", context="pairs"), "nought one")
+        self.assertEqual(writer.spell("01", context="year"), "nought one")
+        self.assertEqual(writer.spell(0, context="year"), "zero")
+        self.assertEqual(writer.spell(101, context="year"), "one nought one")
+        self.assertEqual(writer.spell(101), "one hundred and one")
+
+    def test_same_digits_different_values(self):
+        examples = [
+            ("two thousand and twelve", 2012),
+            ("twenty twelve", (20, 12)),
+            ("two oh one two", (2, 0, 1, 2)),
+        ]
+        for words, value in examples:
+            with self.subTest(words=words):
+                result, = parse_all_readings(words, "en")
+                self.assertEqual(result.value, value)
+                self.assertEqual(interpret_reading(result.reading), value)
+                self.assertEqual(result.digits, "2012")
+
+    def test_same_sequence_in_two_contexts(self):
+        year = analyse("2012", "en", context="year")
+        pairs = analyse("2012", "en", context="pairs")
+        self.assertEqual(year, pairs)
+        self.assertIsInstance(year.lexical_tree, english.SequencePhrase)
+        self.assertIsInstance(year.reading, NumberSequence)
+        self.assertEqual(year.value, (20, 12))
+        with self.assertRaises(TypeError):
+            evaluate(year.reading)
+
+    def test_order_and_arithmetic_within_groups(self):
+        first = sequence(Add(Atom(2), Atom(3)), Atom(0))
+        second = sequence(Atom(5), Atom(0))
+        self.assertNotEqual(first, second)
+        self.assertEqual(interpret_reading(first), (5, 0))
+        self.assertEqual(interpret_reading(second), (5, 0))
+        self.assertEqual(interpret_reading(sequence(Atom(0), first)), (0, (5, 0)))
+        self.assertEqual(interpret_reading(Neg(Atom(2))), -2)
 
     def test_nineteen_oh_one(self):
         result = analyse("1901", "en", context="pairs")
         self.assertIsInstance(result, ReadingAnalysis)
-        self.assertEqual(result.reading, SequenceReading((
-            CardinalReading(compose(19, EN)),
-            SequenceReading((DigitReading("0"), CardinalReading(Atom(1)))),
+        self.assertEqual(result.reading, NumberSequence((
+            compose(19, EN),
+            NumberSequence((Atom(0), Atom(1))),
         )))
         self.assertEqual(result.lexical_tree, english.SequencePhrase((
             english.Lexeme("nineteen"),
@@ -58,13 +126,14 @@ class DecimalReadings(unittest.TestCase):
         self.assertEqual(result.lexemes, ("nineteen", "oh", "one"))
         self.assertEqual(result.text, "nineteen oh one")
         self.assertEqual(result.digits, "1901")
-        self.assertIn("('0' ⧺ 1)", result.explain())
+        self.assertEqual(result.value, (19, (0, 1)))
+        self.assertIn("⟨19, ⟨0, 1⟩⟩", result.explain())
 
     def test_group_boundaries(self):
         self.assertEqual(spell("004405", "en", context="pairs"), "oh oh forty-four oh five")
         self.assertEqual(spell("201", "en", context="pairs"), "twenty one")
         self.assertEqual(spell("21", "en", context="pairs"), "twenty-one")
-        reading = SequenceReading((CardinalReading(compose(101, EN)), DigitReading("2")))
+        reading = NumberSequence((compose(101, EN), Atom(2)))
         self.assertEqual(spell(reading, "en"), "one hundred and one two")
 
     def test_every_reading_preserves_the_input(self):
@@ -76,7 +145,10 @@ class DecimalReadings(unittest.TestCase):
                     self.assertTrue(choices)
                     for choice in choices:
                         self.assertEqual(digits(choice), text)
-                        self.assertEqual(analyse(choice, "en").reading, choice)
+                        result = analyse(choice, "en", context=context)
+                        self.assertEqual(result.reading, choice)
+                        self.assertIn(result, parse_all_readings(result.text, "en"))
+                        self.assertEqual(parse_reading(result.text, "en", context=context), choice)
 
     def test_invalid_sources(self):
         for source in ("", " 1", "-1", "+1", "１２", "1.0", "1_2"):
@@ -95,28 +167,153 @@ class DecimalReadings(unittest.TestCase):
             with self.assertRaises(ValueError):
                 spell(2012, "en", context="year", **option)
 
+    def test_sequence_preserves_nesting_and_collapses_single_groups(self):
+        pair = NumberSequence((Atom(0), Atom(1)))
+        self.assertIs(sequence(pair), pair)
+        self.assertEqual(sequence(Atom(0), pair), NumberSequence((Atom(0), pair)))
+        self.assertNotEqual(sequence(Atom(0), pair), sequence(Atom(0), Atom(0), Atom(1)))
+        for context in ("digits", "pairs", "year"):
+            self.assertEqual(list(readings("01", "en", context=context)), [pair])
+        self.assertEqual(list(readings("21", "en", context="pairs")), [compose(21, EN)])
+
+    def test_explicit_cardinals_must_fit_their_positions(self):
+        for context, limit in (("digits", 10), ("pairs", 100), ("year", 10_000)):
+            for tree in (compose(limit, EN), Pos(Atom(0)), Neg(Atom(1))):
+                with self.subTest(context=context, tree=tree), self.assertRaises(ValueError):
+                    spell(tree, "en", context=context)
+
     def test_unavailable_structured_readings(self):
         for code in ("es", "ja"):
             with self.subTest(language=code), self.assertRaises(ValueError):
                 readings("0012", code, context="digits")
 
     def test_invalid_readings(self):
-        for digit in ("", "10", "a", "０"):
+        for parts in ((), (Atom(1),), (sequence(Atom(0), Atom(1)),)):
             with self.assertRaises(ValueError):
-                DigitReading(digit)
-        with self.assertRaises(TypeError):
-            CardinalReading(1)
-        with self.assertRaises(TypeError):
-            DigitReading(1)
-        with self.assertRaises(TypeError):
-            SequenceReading((Atom(1),))
+                NumberSequence(parts)
         with self.assertRaises(ValueError):
-            SequenceReading(())
-        for signed in (Neg(Atom(1)), Neg(Atom(0)), Pos(Atom(0)), Pos(Atom(1))):
+            sequence()
+        with self.assertRaises(TypeError):
+            sequence("1")
+        with self.assertRaises(TypeError):
+            NumberSequence([Atom(1), Atom(2)])
+        with self.assertRaises(TypeError):
+            NumberSequence((Atom(1), 2))
+        for part in (Neg(Atom(1)), Neg(Atom(0)), Pos(Atom(0)), Add(Atom(2), Neg(Atom(1))),
+                     Mul(Atom(2), Pos(Atom(1))), Half(Atom(100))):
             with self.assertRaises(ValueError):
-                SequenceReading((CardinalReading(signed),))
+                NumberSequence((Atom(1), part))
         with self.assertRaises(ValueError):
-            spell(SequenceReading((CardinalReading(Add(Atom(7), Atom(4))),)), "en")
+            spell(NumberSequence((Add(Atom(7), Atom(4)), Atom(1))), "en")
+        with self.assertRaises(ValueError):
+            spell(Atom(0), "en", context="unknown")
+
+    def test_arithmetic_parser_is_unchanged(self):
+        self.assertFalse(list(parse_all("nineteen oh one", "en")))
+        self.assertFalse(list(parse_all("twenty twelve", "en")))
+        self.assertFalse(parse_all("twenty one", "en"))
+        self.assertEqual(parse("twenty-one", "en"), compose(21, EN))
+
+
+class ReadingParser(unittest.TestCase):
+    def test_cardinal_phrases_keep_their_signs_and_structure(self):
+        for text in ("plus zero", "minus zero", "negative two", "minus negative two",
+                     "half a thousand", "two and a half thousand"):
+            with self.subTest(text=text):
+                result, = parse_all_readings(text, "en")
+                cardinal, = parse_all(text, "en")
+                self.assertEqual(result.lexical_tree, cardinal.lexical_tree)
+                self.assertEqual(result.reading, cardinal.tree)
+                self.assertEqual(parse_all_readings(text, "en", context="year"), ())
+
+
+    def test_shared_year_and_pair_trees_appear_once(self):
+        for words, source in [("  NINETEEN  oh\nOne ", "1901"), ("twenty twelve", "2012")]:
+            expected = analyse(source, "en", context="pairs")
+            self.assertEqual(parse_all_readings(words, "en"), (expected,))
+            self.assertEqual(parse_reading(words, "en"), expected.reading)
+            for context in ("year", "pairs"):
+                self.assertEqual(parse_reading(words, "en", context=context), expected.reading)
+
+    def test_hyphens_and_padding(self):
+        for words, source in [("twenty one", "201"), ("twenty-one", "21"),
+                              ("oh oh forty-four oh five", "004405"), ("oh oh oh", "000")]:
+            reading = parse_reading(words, "en", context="pairs")
+            self.assertEqual(digits(reading), source)
+            self.assertEqual(spell(reading, "en"), words)
+        self.assertEqual(parse_reading("zero", "en"), Atom(0))
+        self.assertEqual(parse_reading("oh", "en"), Atom(0))
+
+    def test_same_digits_different_boundaries(self):
+        # 0 | 0 | 1, 00 | 1 and 0 | 01 all sound alike.
+        words = "oh oh one"
+        choices = parse_all_readings(words, "en")
+        self.assertEqual(len(choices), 3)
+        self.assertEqual({a.digits for a in choices}, {"001"})
+        self.assertEqual({a.value for a in choices}, {(0, 0, 1), ((0, 0), 1), (0, (0, 1))})
+        with self.assertRaises(AmbiguousNumeralError) as caught:
+            parse_reading(words, "en")
+        self.assertEqual(caught.exception.analyses, choices)
+        for context in ("digits", "pairs", "year"):
+            expected = analyse("001", "en", context=context)
+            self.assertIn(expected, choices)
+            self.assertEqual(parse_reading(words, "en", context=context), expected.reading)
+
+    def test_only_distinct_structures_count_as_ambiguity(self):
+        for words, tree in [("one", Atom(1)), ("twenty-one", compose(21, EN)),
+                            ("oh one", sequence(Atom(0), Atom(1))),
+                            ("negative one", Neg(Atom(1)))]:
+            self.assertEqual(parse_reading(words, "en"), tree)
+            self.assertEqual(len(parse_all_readings(words, "en")), 1)
+        one, zero = Atom(1), Atom(0)
+        self.assertEqual({a.reading for a in parse_all_readings("one oh one", "en")},
+                         {sequence(one, zero, one), sequence(one, sequence(zero, one))})
+
+    def test_every_year_construction_including_non_default_choices(self):
+        for source in ("0", "0012", "101", "1900", "1901", "2000", "2012", "9999"):
+            for reading in readings(source, "en", context="year"):
+                words = spell(reading, "en")
+                self.assertEqual(parse_reading(words, "en", context="year"), reading)
+
+    def test_reject_unlicensed_phrases_and_alignments(self):
+        for context, phrases in [
+            (None, ["", "  ", "2012", "oh-zero", "twenty--one", "one and twenty",
+                    "twenty-first", "negative oh one", "nineteen zero one", "oh cats"]),
+            ("number", ["twenty twelve", "oh"]),
+            ("digits", ["zero", "twelve", "oh twenty-one"]),
+            ("pairs", ["zero", "one two", "one oh one", "one hundred", "one twelve"]),
+            ("year", ["oh", "twenty one", "negative one", "ten thousand",
+                      "oh oh oh oh oh", "twenty twelve three"]),
+        ]:
+            for words in phrases:
+                with self.subTest(words=words, context=context):
+                    self.assertEqual(parse_all_readings(words, "en", context=context), ())
+                    with self.assertRaises(ParseError):
+                        parse_reading(words, "en", context=context)
+
+    def test_pair_and_year_alignment(self):
+        for context, words, value in [
+            ("pairs", "twenty one", (20, 1)),
+            ("year", "two oh one", (2, (0, 1))),
+            ("pairs", "oh one oh two three", ((0, 1), (0, 2), 3)),
+            ("year", "oh twelve", (0, 12)),
+        ]:
+            with self.subTest(context=context, words=words):
+                result, = parse_all_readings(words, "en", context=context)
+                self.assertEqual(result.value, value)
+        for words in ("one oh two", "oh twelve", "one twenty-one", "oh oh one two"):
+            self.assertFalse(parse_all_readings(words, "en", context="pairs"))
+
+    def test_invalid_arguments(self):
+        with self.assertRaises(TypeError):
+            parse_reading(1, "en")
+        with self.assertRaises(TypeError):
+            parse_all_readings("", "en", context=False)
+        with self.assertRaises(ValueError):
+            parse_all_readings("", "en", context="age")
+        for language in ("es", "ja", "fr"):
+            with self.assertRaises(ValueError):
+                parse_reading("one", language)
 
 
 class CountingGroups(unittest.TestCase):
@@ -133,7 +330,8 @@ class CountingGroups(unittest.TestCase):
                     self.assertEqual(result.text, words)
                     self.assertEqual(result.tree, Mul(compose(count, EN), Atom(unit)))
                     self.assertEqual(english.lexicalise(result.tree), result.lexical_tree)
-                    self.assertEqual(spell(CardinalReading(result.tree), "en"), words)
+                    self.assertEqual(spell(result.tree, "en"), words)
+                    self.assertEqual(writer.analyse_reading(result.tree).text, words)
                     self.assertEqual(writer.spell(n), spell(n, "en"))
                     self.assertEqual(spell(n, "en", context="things"), spell(n, "en"))
                     with self.assertRaises(ValueError):
@@ -154,7 +352,7 @@ class CountingGroups(unittest.TestCase):
                 self.assertEqual(result.text, words)
                 self.assertEqual(result.value, n)
                 self.assertEqual(english.lexicalise(result.tree), result.lexical_tree)
-                self.assertEqual(spell(CardinalReading(result.tree), "en"), words)
+                self.assertEqual(spell(result.tree, "en"), words)
                 self.assertEqual(writer.spell(n), spell(n, "en"))
                 self.assertEqual(spell(n, "en", context="things"), spell(n, "en"))
                 with self.assertRaises(ValueError):
@@ -200,7 +398,7 @@ class CountingGroups(unittest.TestCase):
         self.assertEqual(spell(144, "en", context="things", preference=prefer_dozens), "twelve dozen")
         self.assertEqual(spell(144, "en", context="things", preference=prefer_gross), "a gross")
         self.assertEqual(spell(dozens, "en", preference=prefer_gross), "twelve dozen")
-        self.assertEqual(spell(CardinalReading(gross), "en"), "a gross")
+        self.assertEqual(spell(gross, "en"), "a gross")
         with self.assertRaises(ValueError):
             spell(gross, "en", context="number")
 
@@ -224,7 +422,7 @@ class CountingGroups(unittest.TestCase):
         ordinary, grouped = decompositions(12, "en", context="things")
         self.assertEqual(ordinary, compose(12, EN))
         self.assertEqual(list(readings(12, "en", context="things")),
-                         [CardinalReading(ordinary), CardinalReading(grouped)])
+                         [ordinary, grouped])
         self.assertEqual(spell(12, "en", context="things"), "twelve")
         self.assertEqual(spell(12, "en", context="things", preference=lambda tree: 0), "twelve")
         self.assertEqual(spell(12, "en", context="things", preference=prefer_dozens), "a dozen")
@@ -246,9 +444,7 @@ class CountingGroups(unittest.TestCase):
             self.assertEqual(result.value, total)
             self.assertEqual(result.lexical_tree.head, english.DOZEN)
             self.assertEqual(english.interpret(result.lexical_tree), result.tree)
-            reading = CardinalReading(result.tree)
-            self.assertIn(reading, readings(total, "en", context="things"))
-            self.assertEqual(spell(reading, "en"), words)
+            self.assertIn(result.tree, readings(total, "en", context="things"))
             self.assertEqual(spell(result.tree, "en"), words)
         self.assertEqual(writer.spell(12), "twelve")
         self.assertEqual(writer.spell(12, ordinal=True), "twelfth")
@@ -273,9 +469,8 @@ class CountingGroups(unittest.TestCase):
 class Years(unittest.TestCase):
     def test_same_year_different_readings(self):
         ordinary, hundreds, pairs = readings(2012, "en", context="year")
-        self.assertEqual([ordinary.expression, hundreds.expression], list(decompositions(2012, "en")))
-        self.assertEqual(pairs, SequenceReading((CardinalReading(compose(20, EN)),
-                                                CardinalReading(compose(12, EN)))))
+        self.assertEqual([ordinary, hundreds], list(decompositions(2012, "en")))
+        self.assertEqual(pairs, NumberSequence((compose(20, EN), compose(12, EN))))
         self.assertEqual([spell(r, "en") for r in (ordinary, hundreds, pairs)],
                          ["two thousand and twelve", "twenty hundred and twelve", "twenty twelve"])
         self.assertEqual(spell(2012, "en"), "two thousand and twelve")
@@ -292,7 +487,7 @@ class Years(unittest.TestCase):
 
     def test_speaker_ranks_only_available_readings(self):
         def favour_hundreds(reading):
-            return isinstance(reading, CardinalReading) and prefer_hundreds(reading.expression)
+            return isinstance(reading, Expr) and prefer_hundreds(reading)
 
         self.assertEqual(spell(2012, "en", context="year", reading_preference=favour_hundreds),
                          "twenty hundred and twelve")

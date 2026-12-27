@@ -85,26 +85,62 @@ as a cardinal.
 
 ```
 
-The [reading tree](../numerals/reading.py) records how the digits are
-grouped. A `CardinalReading` contains an arithmetic tree. A `DigitReading`
-names a single digit, so the digit `"0"` can be *oh* while the cardinal
-zero is *zero*. A `SequenceReading` concatenates its parts. In *nineteen
-oh one* the first group is the cardinal 19 and the second group is
-itself a sequence.
+The English syntax of *twenty twelve* is a `SequencePhrase` with two
+cardinals. The [reading tree](../numerals/reading.py) records each group's
+arithmetic structure. Its interpretation is the ordered pair (20, 12).
+The same pair can occur in a year or an identifier. Decimal notation
+alone cannot recover the grouping.
 
 ```pycon
->>> from numerals import Atom, CardinalReading, DigitReading, SequenceReading
->>> result.reading.parts[1] == SequenceReading((DigitReading("0"), CardinalReading(Atom(1))))
+>>> from numerals import EN, Atom, Expr, NumberSequence, compose, interpret_reading, sequence
+>>> year = analyse("2012", "en", context="year")
+>>> year.text, year.value, year.digits
+('twenty twelve', (20, 12), '2012')
+>>> year == analyse("2012", "en", context="pairs")
 True
+>>> analyse("2012", "en", context="digits").value
+(2, 0, 1, 2)
+>>> analyse(2012, "en").value
+2012
+
+```
+
+A reading is either an arithmetic expression (`Expr`) or a `NumberSequence`
+of at least two unsigned readings. `interpret_reading` evaluates each
+expression and preserves order and nesting in a tuple. `digits` renders
+that value in decimal notation. A single group needs no sequence wrapper.
+
+```pycon
+>>> result.reading == NumberSequence((compose(19, EN), NumberSequence((Atom(0), Atom(1)))))
+True
+>>> interpret_reading(result.reading)
+(19, (0, 1))
 >>> result.lexemes
 ('nineteen', 'oh', 'one')
+>>> sequence(Atom(1))
+Atom(value=1)
+>>> next(readings("21", "en", context="pairs")) == compose(21, EN)
+True
+
+```
+
+The grammar chooses a pronunciation during lexicalisation. A lone
+`Atom(0)` is *zero* in ordinary numbers and years, and *oh* in digit
+strings and pairs. A zero group within a sequence is also *oh*,
+including in years such as 1901. This rule leaves the internal structure
+of arithmetic expressions alone.
+
+```pycon
+>>> [spell(Atom(0), "en", context=c) for c in ("number", "year", "digits", "pairs")]
+['zero', 'zero', 'oh', 'oh']
+>>> spell(sequence(Atom(0), Atom(1)), "en")
+'oh one'
 
 ```
 
 A year can be read in several ways. `readings` offers the arithmetic
 decompositions first, followed by the grouping into pairs from the right.
-In *twenty twelve*, 20 and 12 are adjacent cardinals. Their decimal
-representations concatenate to give `"2012"`.
+See [parsing English readings](parsing.md#parse-english-readings) for the inverse operation.
 
 ```pycon
 >>> for reading in readings(2012, "en", context="year"):
@@ -127,7 +163,7 @@ Higher scores win and ties preserve the order above. The original
 >>> spell(2000, "en", context="year", reading_preference=prefer_sequence)
 'twenty oh oh'
 >>> def prefer_cardinals(reading):
-...     return int(isinstance(reading, CardinalReading))
+...     return int(isinstance(reading, Expr))
 >>> chosen_year = select(readings(2012, "en", context="year"), prefer_cardinals)
 >>> spell(chosen_year, "en")
 'two thousand and twelve'

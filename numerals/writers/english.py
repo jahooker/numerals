@@ -9,7 +9,7 @@ import numerals.english.generation as generation
 import numerals.english.realisation as realisation
 
 from .._validation import check_integer
-from ..analysis import EnglishAnalysis, prepare
+from ..analysis import EnglishAnalysis, ReadingAnalysis, prepare
 from ..english.lexicon import (
     DIGIT_NAMES,
     DIGITS,
@@ -28,7 +28,6 @@ from ..english.syntax import (
     Numeral,
     OrdinalPhrase,
     PostposedHalfPhrase,
-    SequencePhrase,
     SignPhrase,
     UnsignedNumeral,
 )
@@ -36,21 +35,17 @@ from ..expressions import Expr, Neg, Pos
 from ..interpretation.english import counting_unit, signed_phrase
 from ..preferences import Preference, select
 from ..reading import (
-    CardinalReading,
-    DigitReading,
+    NumberSequence,
     Reading,
     ReadingPreference,
     S,
-    SequenceReading,
-    digit_reading,
     grouped_reading,
 )
 from ..reading import bunches as _bunches
 from . import english_readings as readings
 
-ReadingSource = int | str | Reading
-Source = Expr | ReadingSource
-Result = EnglishAnalysis | readings.ReadingAnalysis
+Source = int | str | Reading
+Result = EnglishAnalysis | ReadingAnalysis
 Phrases = dict[Expr, Numeral]
 TwoPartStrategy = Callable[[str, Optional[str]], Iterable[str]]
 JoinStrategy = Callable[[tuple[str, ...]], Iterable[str]]
@@ -208,7 +203,7 @@ class Writer:
             raise ValueError("inverted order is supported for cardinals only")
         if context == "things" and ordinal:
             raise ValueError("counting things requires a cardinal count")
-        if isinstance(source, str | Reading) or context not in (None, "number", "things"):
+        if isinstance(source, str | NumberSequence) or context not in (None, "number", "things"):
             if ordinal:
                 raise ValueError("ordinal requires an ordinary English numeral")
             if not isinstance(source, str | Reading):
@@ -273,16 +268,16 @@ class Writer:
         phrases: Phrases = {}
         reading = grouped_reading(digits, lambda n: self._choose(n, phrases, allow_halves=False),
                                   step=step, start=start)
-        words = self._write_reading(reading, phrases)
+        words = self.realise(self._reading_tree(reading, phrases, context="pairs"))
         return self.negative_strategy(words) if text.startswith('-') else words
 
     def digitwise(self, i: int, step: int = 1) -> str:
         ''' Retain the original positional step and cardinal readings of groups. '''
         groups = _bunches(str(abs(i)), step=step)
         phrases: Phrases = {}
-        reading = SequenceReading(tuple(
-            CardinalReading(self._choose(int(g), phrases, allow_halves=False)) for g in groups))
-        words = self._write_reading(reading, phrases)
+        # Each group here is a cardinal, even zero.
+        trees = (self._choose(int(group), phrases, allow_halves=False) for group in groups)
+        words = " ".join(self.realise(phrases[tree]) for tree in trees)
         return self.negative_strategy(words) if i < 0 else words
 
     default_choice_function = staticmethod(generation.largest_unit)
@@ -313,12 +308,14 @@ class Writer:
             phrases[tree] = phrase
             yield tree
 
+    def _cardinal_context(self, value: int | Expr) -> str:
+        unit = counting_unit(value)
+        return "things" if unit is not None and unit not in self.scale.vocabulary() else "number"
+
     def _choose(self, value: int | Expr, phrases: Phrases, *, context: Optional[str] = None,
                 allow_halves: bool = True) -> Expr:
         if context is None:
-            unit = counting_unit(value)
-            grouped = unit is not None and unit not in self.scale.vocabulary()
-            context = "things" if grouped else "number"
+            context = self._cardinal_context(value)
 
         if isinstance(value, (Pos, Neg)):
             if context == "things":
@@ -409,23 +406,23 @@ class Writer:
         return self.digit_names[digit]
 
     def _reading_tree(self, reading: Reading, phrases: Phrases, *,
-                      explicit: bool = False, context: Optional[str] = None) -> LexicalTree:
-        match reading:
-            case DigitReading(digit):
-                return Lexeme(self.write_digit(digit))
-            case CardinalReading(expression):
-                if explicit:
-                    positional = context in readings.DIGIT_CONTEXTS
-                    self._choose(expression, phrases, context="number" if positional else context,
-                                 allow_halves=not positional)
-                return phrases[expression] if expression in phrases else readings.lexicalise(expression)
-            case SequenceReading(parts):
-                return SequencePhrase(tuple(
-                    self._reading_tree(part, phrases, explicit=explicit, context="digits") for part in parts))
+                      context: str, explicit: bool = False) -> LexicalTree:
+        def cardinal(tree: Expr) -> LexicalTree:
+            if explicit:
+                positional = isinstance(reading, NumberSequence) or context in readings.DIGIT_CONTEXTS
+                self._choose(tree, phrases, context="number" if positional else context,
+                             allow_halves=not positional)
+            return phrases[tree] if tree in phrases else readings.lexicalise(tree)
 
-    def analyse_reading(self, source: ReadingSource, *, context: Optional[str] = None) -> readings.ReadingAnalysis:
+        return readings.reading_phrase(reading, context,
+                                       cardinal=cardinal, digit=lambda d: Lexeme(self.write_digit(d)))
+
+    def analyse_reading(self, source: Source, *, context: Optional[str] = None) -> ReadingAnalysis:
         """Select a reading even when an integer also has a cardinal analysis."""
-        if context == "things" and isinstance(source, (str, DigitReading, SequenceReading)):
+        if context is None and isinstance(source, Expr):
+            context = self._cardinal_context(source)
+        context = readings.reading_context(source, context)
+        if context == "things" and isinstance(source, (str, NumberSequence)):
             raise ValueError("counting things requires a cardinal count")
         phrases: Phrases = {}
         cardinal_context = "things" if context == "things" else "number"
@@ -440,24 +437,19 @@ class Writer:
 
         if isinstance(source, Reading):
             reading = source
-            phrase = self._reading_tree(source, phrases, explicit=True, context=context)
         else:
             ranking = self.reading_preference
             if ranking is None and context == "year":
                 ranking = readings.prefer_year
             reading = select(readings.readings(source, context=context, decompose=trees), ranking)
-            phrase = self._reading_tree(reading, phrases)
+        phrase = self._reading_tree(reading, phrases, explicit=isinstance(source, Reading), context=context)
         groups = [self._realise(part) for part in realisation.segments(phrase)]
         lexemes = tuple(word for words, _, _ in groups for word in words)
         text = " ".join(text for _, text, _ in groups)
-        return readings.ReadingAnalysis(reading, phrase, lexemes, text)
-
-    def _write_reading(self, reading: Reading, phrases: Phrases) -> str:
-        phrase = self._reading_tree(reading, phrases)
-        return self.realise(phrase)
+        return ReadingAnalysis(reading, phrase, lexemes, text)
 
     def phonenumberlike(self, digits: str) -> str:
-        return self._write_reading(digit_reading(digits), {}) if digits else ''
+        return self.spell(digits, context="digits") if digits else ''
 
     def writeslice(self, digits: str) -> str:
         """Read leading zeros individually, then the remaining cardinal."""
@@ -549,7 +541,7 @@ def analyse(source: Source, *, ordinal: bool = False, inverted: bool = False,
                     reading_preference=reading_preference)
     if not isinstance(ordinal, bool):
         raise TypeError("ordinal must be a boolean")
-    reading = isinstance(source, str | Reading) or context not in (None, "number", "things")
+    reading = isinstance(source, str | NumberSequence) or context not in (None, "number", "things")
     if reading or reading_preference is not None:
         if ordinal or inverted:
             raise ValueError("ordinal and inverted require an ordinary English numeral")
@@ -557,7 +549,7 @@ def analyse(source: Source, *, ordinal: bool = False, inverted: bool = False,
             raise ValueError("use reading_preference to rank readings across constructions")
         if not reading:
             # A one-off reading preference explicitly requests a reading analysis.
-            return writer.analyse_reading(check_integer(source), context=context)
+            return writer.analyse_reading(source, context=context)
     return writer.analyse(source, ordinal=ordinal, context=context)
 
 

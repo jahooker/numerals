@@ -67,7 +67,7 @@ python3 -m numerals -l ja --context age --explain 20 21
 | [English](docs/english.md) | Ordinals, [years and digit strings](docs/english.md#read-english-digit-strings-and-years), [counting groups](docs/english.md#count-things), halves and formatting |
 | [Spanish](docs/spanish.md) | Gender agreement, shortened forms, negative numbers and scale choices |
 | [Japanese](docs/japanese.md) | Kanji, hiragana, [counters and their ranges](docs/japanese.md#supported-contexts) and sound changes |
-| [Parsing](docs/parsing.md) | Recognise phrases, interpret them and resolve ambiguous readings |
+| [Parsing](docs/parsing.md) | Recognise phrases, interpret them and [recover English digit groupings](docs/parsing.md#parse-english-readings) |
 
 All three languages support ordinary cardinals with absolute value below
 10¹⁶. English and Spanish also support larger values within their scales.

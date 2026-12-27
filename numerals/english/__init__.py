@@ -17,7 +17,7 @@ from .lexicon import ( # isort: skip
 )
 
 if TYPE_CHECKING:
-    from ..analysis import EnglishAnalysis
+    from ..analysis import EnglishAnalysis, ReadingAnalysis
     from ..interpretation.english import LEXICON, denote, interpret
     from ..writers.english import (
         Writer,
@@ -33,7 +33,6 @@ if TYPE_CHECKING:
     from ..writers.english_readings import (
         FewestLexemes,
         FewestSyllables,
-        ReadingAnalysis,
         alternatives,
         as_hundreds,
         decompositions,
@@ -82,10 +81,10 @@ if TYPE_CHECKING:
 
 # Keep a direct import of English syntax independent of arithmetic and parsing.
 _EXPORTS = {
-    "..analysis": ("EnglishAnalysis",),
+    "..analysis": ("EnglishAnalysis", "ReadingAnalysis"),
     ".generation": ("generate", "generate_ordinals"),
     "..writers.english_readings": (
-        "FewestLexemes", "FewestSyllables", "ReadingAnalysis", "alternatives",
+        "FewestLexemes", "FewestSyllables", "alternatives",
         "as_hundreds", "decompositions", "fewest_lexemes", "fewest_syllables", "lexicalise",
         "prefer_dozens", "prefer_gross", "prefer_halves",
         "prefer_hundreds", "prefer_myriad", "prefer_score", "prefer_sequence", "prefer_year",

@@ -9,26 +9,32 @@ from .lexicon import (
     AND,
     CARDINAL_WORDS,
     COUNTING_HEADS,
+    DIGIT_NAMES,
     DIGIT_WORDS,
     DOZEN,
     HALF,
     HUNDRED,
+    OH,
     ONE,
     PLURALS,
     SCORE,
     SIGN_ADJECTIVES,
     SIGNS,
+    TEEN_WORDS,
+    TENS_WORDS,
     A,
     Lexeme,
 )
-from .realisation import ordinal_form, render
+from .realisation import ordinal_form, realise, render
 from .scales import SCALE
 from .syntax import (
     HalfPhrase,
+    LexicalTree,
     Numeral,
     NumeralPhrase,
     OrdinalPhrase,
     PostposedHalfPhrase,
+    SequencePhrase,
     SignPhrase,
     TensCompound,
     UnsignedNumeral,
@@ -151,3 +157,67 @@ def candidates(text: str, *, ordinal: Optional[bool] = None,
             continue
         if surface == text:
             yield Match(phrase, lemmas, surface, changes)
+
+
+# A hyphen joins a single cardinal group. Spaces separate sequence members.
+_DIGITS = frozenset(DIGIT_NAMES.values())
+_GROUPS: dict[str, Lexeme | TensCompound] = {
+    word.lemma: word for word in (*_DIGITS, *TEEN_WORDS, *TENS_WORDS)
+}
+for tens in TENS_WORDS:
+    for unit in DIGIT_WORDS[1:]:
+        compound = TensCompound(tens, unit)
+        _GROUPS[realise(compound)] = compound
+
+
+def _sequence(parts: list[LexicalTree]) -> LexicalTree:
+    return parts[0] if len(parts) == 1 else SequencePhrase(tuple(parts))
+
+
+def _paired_phrase(parts: list[LexicalTree], *, year: bool) -> Optional[LexicalTree]:
+    """Pairs align from the left, years from the right. Only 'oh' can pad a pair."""
+    groups: list[LexicalTree] = []
+    i = 0
+    if year:
+        width = sum(1 if part in _DIGITS else 2 for part in parts)
+        if width > 4:
+            return None
+        if width % 2:
+            if parts[0] not in _DIGITS:
+                return None
+            groups.append(parts[0])
+            i = 1
+    while i < len(parts):
+        first = parts[i]
+        i += 1
+        if first not in _DIGITS or (i == len(parts) and not year):
+            groups.append(first)
+        elif first == OH and i < len(parts) and parts[i] in _DIGITS:
+            groups.append(SequencePhrase((first, parts[i])))
+            i += 1
+        else:
+            return None
+    return _sequence(groups)
+
+
+def reading_phrases(text: str, context: Optional[str]) -> Iterator[LexicalTree]:
+    """Recover group boundaries before interpretation or conversion to digits."""
+    if context in (None, "number", "year"):
+        for match in candidates(text, ordinal=False, inverted=False, context="number"):
+            yield match.phrase
+    if context == "number" or not text:
+        return
+    try:
+        parts: list[LexicalTree] = [_GROUPS[word] for word in text.split()]
+    except KeyError:
+        return
+    if context in (None, "digits") and all(p in _DIGITS for p in parts):
+        yield _sequence(parts)
+    if context in (None, "pairs"):
+        pairs = _paired_phrase(parts, year=False)
+        if pairs is not None:
+            yield pairs
+    if context in (None, "year"):
+        year = _paired_phrase(parts, year=True)
+        if isinstance(year, SequencePhrase):  # Whole years were handled above.
+            yield year

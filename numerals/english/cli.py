@@ -5,7 +5,6 @@ import argparse
 from .._cli import Arguments, Converter, Options
 from ..preferences import Preference
 from ..writers.english_readings import (
-    DIGIT_CONTEXTS,
     hundreds,
     prefer_dozens,
     prefer_gross,
@@ -13,6 +12,7 @@ from ..writers.english_readings import (
     prefer_myriad,
     prefer_score,
 )
+from .syntax import DIGIT_CONTEXTS
 
 _COUNTING_OPTIONS: dict[Preference, tuple[str, str]] = {
     prefer_dozens: ("--prefer-dozens", "readings in dozens"),
@@ -55,8 +55,8 @@ def configure(args: Arguments) -> tuple[Converter, Options]:
             flag, _ = _COUNTING_OPTIONS[args.preference]
             raise ValueError(f"{flag} requires --context things")
     if args.context in DIGIT_CONTEXTS:
-        if args.parse or args.hundreds:
-            raise ValueError("digits, pairs and year require -l en without --parse or --hundreds")
+        if args.hundreds or args.ordinal or args.inverted or args.fuse_score:
+            raise ValueError("digits, pairs and year require ordinary English cardinal word order")
         options["context"] = args.context
         return str, options
     if args.parse and args.hundreds:

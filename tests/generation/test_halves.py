@@ -6,7 +6,6 @@ from numerals import (
     EN,
     Add,
     Atom,
-    CardinalReading,
     Half,
     Mul,
     Neg,
@@ -173,7 +172,7 @@ class Halving(unittest.TestCase):
             self.assertEqual(spell(n, "en", context="number", preference=prefer_halves), text)
             self.assertEqual(spell(result.tree, "en", context="number"), text)
             self.assertEqual(english.lexicalise(result.tree), result.lexical_tree)
-            self.assertIn(CardinalReading(result.tree), readings(n, "en"))
+            self.assertIn(result.tree, readings(n, "en"))
             self.assertEqual(list(english.alternatives(compose(n, EN))), list(decompositions(n, "en")))
         self.assertEqual(spell(2500, "en"), "two thousand five hundred")
 
@@ -185,11 +184,11 @@ class Halving(unittest.TestCase):
         self.assertEqual(writer.bunched("2500", step=4), "two thousand five hundred")
         self.assertEqual(writer.digitwise(2500, step=4), "two thousand five hundred")
         mixed = writer.analyse(2500).tree
-        self.assertNotIn(CardinalReading(mixed), readings(2500, "en", context="year"))
+        self.assertNotIn(mixed, readings(2500, "en", context="year"))
         with self.assertRaises(ValueError):
             writer.spell(mixed, ordinal=True)
         with self.assertRaises(ValueError):
-            writer.spell(CardinalReading(mixed), context="year")
+            writer.spell(mixed, context="year")
 
     def test_writer_keeps_word_order_and_scale(self):
         writer = Writer(scale=english.LongScale, preference=prefer_halves,

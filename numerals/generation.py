@@ -9,11 +9,10 @@ import numerals.japanese as japanese
 import numerals.spanish as spanish
 
 from ._languages import get_language
-from .analysis import Analysis
-from .english import ReadingAnalysis
+from .analysis import Analysis, ReadingAnalysis
 from .expressions import Expr
 from .preferences import Preference
-from .reading import Reading, ReadingPreference
+from .reading import NumberSequence, Reading, ReadingPreference
 
 __all__ = [
     "analyse", "decompositions", "lexeme_count", "prefer_fewest_lexemes", "prefer_fewest_syllables",
@@ -21,7 +20,7 @@ __all__ = [
 ]
 
 LexicalTree = english.LexicalTree | spanish.LexicalTree | japanese.LexicalTree
-Countable = int | Expr | Reading | LexicalTree
+Countable = int | Reading | LexicalTree
 GenerationOption = Optional[str | bool | Preference | ReadingPreference]
 DecompositionOption = Optional[str | bool | Mapping[int, spanish.Lexeme]]
 
@@ -40,7 +39,7 @@ def readings(source: int | str, language: str, *, context: Optional[str] = None)
 
 
 def _phrase(source: Countable, lang: ModuleType) -> LexicalTree:
-    if isinstance(source, Reading):
+    if isinstance(source, NumberSequence):
         if lang is not english:
             raise ValueError("structured readings require English")
         return english.lexicalise(source)
@@ -74,13 +73,13 @@ def prefer_fewest_syllables(language: str) -> Preference:
     return get_language(language).fewest_syllables
 
 
-def analyse(source: int | Expr | str | Reading, language: str, *,
+def analyse(source: int | str | Reading, language: str, *,
             preference: Optional[Preference] = None, **options: GenerationOption) -> Analysis | ReadingAnalysis:
     """Choose a decomposition for an integer or realise an explicit tree."""
     return get_language(language).analyse(source, preference=preference, **options)
 
 
-def spell(source: int | Expr | str | Reading, language: str, *,
+def spell(source: int | str | Reading, language: str, *,
           preference: Optional[Preference] = None, **options: GenerationOption) -> str:
     """Return the reading selected by the grammar and optional speaker preference."""
     return get_language(language).spell(source, preference=preference, **options)

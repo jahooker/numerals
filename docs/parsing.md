@@ -152,6 +152,85 @@ python3 -m numerals --parse -l ja --explain 十
 python3 -m numerals --parse -l ja --context age はたち 二十一歳
 ```
 
+## Parse English readings
+
+`parse` always returns an arithmetic expression. Use `parse_reading` when
+you need the grouping of a digit string or year. It returns a `Reading`
+that you can pass straight to `digits`, `analyse` or `spell`.
+
+```pycon
+>>> from numerals import EN, Atom, digits, parse_all_readings, parse_reading, sequence
+>>> year = parse_reading("nineteen oh one", "en", context="year")
+>>> digits(year), spell(year, "en")
+('1901', 'nineteen oh one')
+>>> year.parts[1] == sequence(Atom(0), Atom(1))
+True
+>>> digits(parse_reading("twenty twelve", "en"))
+'2012'
+>>> digits(parse_reading("oh oh forty-four oh five", "en", context="pairs"))
+'004405'
+>>> [digits(parse_reading(s, "en", context="pairs")) for s in ("twenty one", "twenty-one")]
+['201', '21']
+
+```
+
+A hyphen joins the tens and units of one cardinal. A space in *twenty one*
+separates the groups 20 and 1. The English grammar recognises individual digit
+names and two-digit cardinals. It groups them from the left for pairs
+and from the right for years. The interpreter then assigns a value to
+each group. The parser never has to reconstruct a decimal string.
+Whole cardinals keep their original arithmetic trees, including the
+distinction between *fifteen hundred* and *one thousand five hundred*.
+
+Without a context, `parse_all_readings` tries `number` (ordinary cardinals),
+`digits`, `pairs` and `year`. It returns one `ReadingAnalysis` per distinct
+tree. For *twenty-one*, the single pair and the ordinary cardinal give
+the same tree. For *oh oh one*, three different trees yield the same digits.
+
+```pycon
+>>> from numerals.reading import describe
+>>> parse_reading("twenty-one", "en") == compose(21, EN)
+True
+>>> for a in parse_all_readings("oh oh one", "en"):
+...     print(a.digits, describe(a.reading))
+001 ⟨0, 0, 1⟩
+001 ⟨⟨0, 0⟩, 1⟩
+001 ⟨0, ⟨0, 1⟩⟩
+>>> describe(parse_reading("oh oh one", "en", context="year"))
+'⟨0, ⟨0, 1⟩⟩'
+>>> parse_all_readings("twenty one", "en", context="year")
+()
+
+```
+
+`parse_reading` raises `AmbiguousNumeralError` with the alternatives in
+`.analyses` if several trees fit, or `ParseError` if none does. Supply a
+context to disambiguate the grouping. Use the arithmetic parser for
+ordinals and inverted word order.
+
+To reproduce a particular pronunciation, keep the analysis or pass the
+context back to `spell`. The tree alone cannot distinguish *oh* from *zero*.
+
+```pycon
+>>> oh, = parse_all_readings("oh", "en")
+>>> oh.reading == parse_reading("zero", "en") == Atom(0)
+True
+>>> oh.text, spell(oh.reading, "en"), spell(oh.reading, "en", context="digits")
+('oh', 'zero', 'oh')
+>>> parse_all_readings("oh", "en", context="year")
+()
+
+```
+
+On the command line, `--parse` uses the arithmetic grammar by default.
+Select an English reading context to display the digits and grouping.
+
+```sh
+python3 -m numerals --parse -l en --context digits "oh oh one"
+python3 -m numerals --parse -l en --context pairs "twenty one" "twenty-one"
+python3 -m numerals --parse -l en --context year --explain "nineteen oh one" "twenty twelve"
+```
+
 ## How the parser works
 
 [The shared parser](../numerals/parsing/__init__.py) normalises the input and asks the selected language to recognise a complete numeral.
@@ -322,8 +401,8 @@ The nonzero constraint on dependents inside compounds still excludes
 ## Scope and tests
 
 The parser recognises complete arithmetic numerals. It does not extract
-numbers from running prose. Sequential readings such as *nineteen oh one*
-belong to [generation from digit strings](english.md#read-english-digit-strings-and-years).
+numbers from running prose. For *nineteen oh one* and similar sequences, use
+[`parse_reading`](#parse-english-readings) or [generate a reading from digits](english.md#read-english-digit-strings-and-years).
 English and Spanish recognition distinguish `SignPhrase` (*minus two*, *menos dos*)
 from `ModifiedNumeral` (*negative two*, *dos negativo*).
 Spanish also accepts *negativo dos* for a standalone number.

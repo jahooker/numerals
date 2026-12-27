@@ -16,6 +16,7 @@ from ..english.lexicon import (
     MINUS,
     MYRIAD,
     NEGATIVE_MARKERS,
+    OH,
     PLUS,
     SCORE,
     SCORE_REMAINDERS,
@@ -26,6 +27,7 @@ from ..english.lexicon import (
 from ..english.scales import SCALE, Scale, ShortScale, scale_heads
 from ..english.syntax import (
     HalfPhrase,
+    LexicalTree,
     ModifiedNumeral,
     Numeral,
     NumeralPhrase,
@@ -38,6 +40,7 @@ from ..english.syntax import (
     with_marker,
 )
 from ..expressions import Add, Atom, Expr, Half, Mul, Neg, Pos, compose, evaluate
+from ..reading import NumberSequence, Reading
 
 if TYPE_CHECKING:
     from ..parsing.recognition import Match
@@ -58,6 +61,15 @@ def interpret(phrase: Numeral | OrdinalPhrase, *, scale: type[Scale] = ShortScal
     heads = scale_heads(scale)
     units = _UNITS if scale is ShortScale else {head: n for n, head in heads.items()}
     return _interpret(phrase, units)
+
+
+def reading_for_phrase(phrase: LexicalTree) -> Reading:
+    """Keep each group intact, interpreting 'oh' as zero in a reading."""
+    if isinstance(phrase, SequencePhrase):
+        return NumberSequence(tuple(map(reading_for_phrase, phrase.parts)))
+    if phrase == OH:
+        return Atom(0)
+    return interpret(phrase)
 
 
 def _unit(head: Lexeme, units: Mapping[Lexeme, int]) -> Atom:
@@ -117,6 +129,13 @@ def has_half(tree: int | Expr) -> bool:
     while isinstance(tree, (Pos, Neg)):
         tree = tree.operand
     return isinstance(tree, Half) or (isinstance(tree, Add) and isinstance(tree.right, Half))
+
+
+def fits_position(tree: Expr, context: str) -> bool:
+    """A whole cardinal filling one digit, pair or year must fit its width."""
+    if isinstance(tree, (Neg, Pos)) or has_half(tree):
+        return False
+    return evaluate(tree) < {"digits": 10, "pairs": 100, "year": 10_000}[context]
 
 
 def counting_unit(tree: int | Expr) -> Optional[int]:

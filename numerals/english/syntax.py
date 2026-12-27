@@ -185,13 +185,16 @@ class OrdinalPhrase:
             raise ValueError("expected an ordinary numeral as the ordinal base")
 
 
+DIGIT_CONTEXTS = ("digits", "pairs", "year")
+
+
 @dataclass(frozen=True)
 class SequencePhrase:
     parts: tuple[LexicalTree, ...]
 
     def __post_init__(self):
-        if not isinstance(self.parts, tuple) or not self.parts:
-            raise ValueError("a sequence needs a nonempty tuple of parts")
+        if not isinstance(self.parts, tuple) or len(self.parts) < 2:
+            raise ValueError("a sequence needs at least two parts")
         if not all(isinstance(part, (UnsignedNumeral, SequencePhrase)) and not isinstance(part, OrdinalLexeme)
                    for part in self.parts):
             raise ValueError("expected unsigned numeral or sequence parts")
