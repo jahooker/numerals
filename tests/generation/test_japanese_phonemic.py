@@ -1,7 +1,7 @@
 """Run fast tests with unittest or the full comparison with python -m."""
-from dataclasses import FrozenInstanceError, replace
 import random
 import unittest
+from dataclasses import FrozenInstanceError, replace
 from unittest.mock import patch
 
 from numerals.japanese import _phonemic_kana as codec

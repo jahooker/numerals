@@ -1,7 +1,7 @@
 """Hiragana adapter for the vocabulary of the pinned Japanese grammar only."""
+import re
 from dataclasses import dataclass
 from functools import lru_cache
-import re
 
 # A closed vocabulary. Vowel length occupies two positions, e.g. kyu + u.
 _MORA = re.compile(r"[kgstznhbpmr]?y?[aiueo]|[NQ]")

@@ -5,9 +5,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from numerals import japanese as ja
 from numerals import AmbiguousNumeralError, ParseError, parse, parse_all, recognise
-from numerals.japanese import parsing, phonemic as ph
+from numerals import japanese as ja
+from numerals.japanese import parsing
+from numerals.japanese import phonemic as ph
 from numerals.japanese import realisation as grammar
 
 
