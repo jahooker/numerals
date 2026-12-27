@@ -32,8 +32,8 @@ from ..english.syntax import (
     SignPhrase,
     UnsignedNumeral,
 )
-from ..expressions import Atom, Expr, Neg
-from ..interpretation.english import counting_unit
+from ..expressions import Expr, Neg, Pos
+from ..interpretation.english import counting_unit, signed_phrase
 from ..preferences import Preference, select
 from ..reading import (
     CardinalReading,
@@ -320,9 +320,11 @@ class Writer:
             grouped = unit is not None and unit not in self.scale.vocabulary()
             context = "things" if grouped else "number"
 
-        # Evaluating an explicit negative zero would erase the requested sign.
-        if isinstance(value, Neg) and value.operand == Atom(0):
-            phrases[value] = next(generation.generate(0, scale=self.scale, context=context, marker=self._marker))
+        if isinstance(value, (Pos, Neg)):
+            if context == "things":
+                raise ValueError("expected an unsigned count")
+            operand = self._choose(value.operand, phrases, context=context, allow_halves=allow_halves)
+            phrases[value] = signed_phrase(value, phrases[operand], self._marker)
             return value
 
         def choices(n: int):

@@ -243,7 +243,7 @@ complement. The grammar allows an operator to take another operator or a
 modified numeral. A polarity adjective requires an unsigned head.
 
 ```pycon
->>> from numerals import Atom, Neg, spanish as es
+>>> from numerals import Atom, Neg, Pos, spanish as es
 >>> two, = es.generate(2)
 >>> inner = es.ModifiedNumeral(es.NEGATIVO, two, preposed=True)
 >>> recognise("menos negativo dos", "es") == (es.SignPhrase(es.MINUS, inner),)
@@ -260,8 +260,21 @@ True
 
 ```
 
-Each minus or negative adjective contributes a separate `Neg`.
-A plus or positive adjective survives in the lexical tree and leaves the arithmetic expression unchanged.
+Each explicit sign contributes one operator to the arithmetic expression.
+*Plus* and *positive* contribute `Pos`, while *minus* and *negative* contribute `Neg`.
+Unary plus leaves the value of its operand unchanged, even if that value is negative.
+
+```pycon
+>>> mixed = parse("plus minus two", "en")
+>>> mixed == parse("más negativo dos", "es") == Pos(Neg(Atom(2)))
+True
+>>> from numerals import evaluate, formula
+>>> formula(mixed), evaluate(mixed)
+('+−2', -2)
+
+```
+
+When spelling a `Pos` expression, the writers use *plus* and *más*.
 To reproduce the wording, realise the recognised lexical tree.
 Generating from an integer supplies at most one marker, so the list of readings stays finite.
 As with other recursive trees, Python's recursion limit constrains how deeply signs can nest.
@@ -280,14 +293,16 @@ True
 True
 >>> en.realise(result.lexical_tree), en.spell(result.tree), en.spell(result.value)
 ('minus zero', 'negative zero', 'zero')
->>> parse("plus zero", "en") == parse("cero positivo", "es") == Atom(0)
+>>> parse("plus zero", "en") == parse("cero positivo", "es") == Pos(Atom(0))
+True
+>>> parse("zero", "en") == parse("cero", "es") == Atom(0)
 True
 >>> parse("menos negativo cero", "es") == Neg(Neg(Atom(0)))
 True
 
 ```
 
-Python treats the integer `-0` as `0`.
+All three expressions evaluate to the same integer, `0`.
 To specify the wording, construct a phrase or pass a marker to the generator.
 
 ```pycon

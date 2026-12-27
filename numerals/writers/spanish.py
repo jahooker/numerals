@@ -5,14 +5,14 @@ from dataclasses import dataclass
 from typing import Optional
 
 from ..analysis import SpanishAnalysis
-from ..expressions import Expr, Neg, evaluate
+from ..expressions import Expr, Neg, Pos, evaluate
 from ..interpretation.spanish import interpret
 from ..preferences import Preference, select
 from ..spanish.generation import generate
-from ..spanish.lexicon import GENDERS, MINUS, NEGATIVO, Lexeme
+from ..spanish.lexicon import GENDERS, MINUS, NEGATIVO, PLUS, Lexeme
 from ..spanish.realisation import lexeme_count, realise, render, syllable_count
 from ..spanish.scales import SCALE, Scale, inventory
-from ..spanish.syntax import LexicalTree
+from ..spanish.syntax import LexicalTree, SignPhrase
 
 
 def decompositions(n: int, *, millardo: Optional[bool] = None,
@@ -24,7 +24,10 @@ def decompositions(n: int, *, millardo: Optional[bool] = None,
 def lexicalise(tree: Expr, *, negative: Lexeme = MINUS, millardo: Optional[bool] = None,
                scale: Mapping[int, Lexeme] = SCALE) -> LexicalTree:
     """An explicit expression selects a phrase only if its structure matches."""
-    # An explicit Neg still supplies a marker when its value is zero.
+    # Only the innermost negative can take the writer's adjective preference.
+    if isinstance(tree, Pos) or (isinstance(tree, Neg) and isinstance(tree.operand, (Pos, Neg))):
+        body = lexicalise(tree.operand, negative=negative, millardo=millardo, scale=scale)
+        return SignPhrase(PLUS if isinstance(tree, Pos) else MINUS, body)
     marker = negative if isinstance(tree, Neg) else None
     for phrase in generate(evaluate(tree), millardo=millardo, scale=scale, marker=marker):
         if interpret(phrase, scale=scale) == tree:

@@ -16,6 +16,7 @@ from numerals import (
     Atom,
     Mul,
     Neg,
+    Pos,
     analyse,
     as_hundreds,
     compose,
@@ -217,9 +218,9 @@ assert 'numerals.japanese.parsing' not in sys.modules
         ):
             cases = (
                 (None, lang.ZERO, zero),
-                (lang.PLUS, lang.SignPhrase(lang.PLUS, lang.ZERO), zero),
+                (lang.PLUS, lang.SignPhrase(lang.PLUS, lang.ZERO), Pos(zero)),
                 (lang.MINUS, lang.SignPhrase(lang.MINUS, lang.ZERO), Neg(zero)),
-                (positive, lang.ModifiedNumeral(positive, lang.ZERO), zero),
+                (positive, lang.ModifiedNumeral(positive, lang.ZERO), Pos(zero)),
                 (negative, lang.ModifiedNumeral(negative, lang.ZERO), Neg(zero)),
             )
             for text, (marker, phrase, expression) in zip(forms, cases, strict=True):
@@ -233,8 +234,10 @@ assert 'numerals.japanese.parsing' not in sys.modules
                     self.assertEqual(result.value, 0)
             self.assertEqual(list(lang.decompositions(0)), [zero])
             self.assertEqual(lang.spell(0), forms[0])
-            self.assertEqual(lang.interpret(lang.lexicalise(Neg(zero))), Neg(zero))
-            self.assertEqual(lang.interpret(lang.analyse(Neg(zero)).lexical_tree), Neg(zero))
+            self.assertEqual(lang.spell(Pos(zero)), forms[1])
+            for tree in (Pos(zero), Neg(zero)):
+                self.assertEqual(lang.interpret(lang.lexicalise(tree)), tree)
+                self.assertEqual(lang.interpret(lang.analyse(tree).lexical_tree), tree)
 
     def test_negative_zero_as_an_explicit_expression(self):
         tree = Neg(Atom(0))
@@ -249,11 +252,24 @@ assert 'numerals.japanese.parsing' not in sys.modules
         with self.assertRaises(ValueError):
             english.spell(tree, context="things")
 
-    def test_nested_zero_preserves_negations(self):
-        for code, text in (("en", "plus minus negative zero"), ("es", "más menos cero negativo"),
-                           ("es", "menos menos cero")):
-            self.assertEqual(parse(text, code), Neg(Neg(Atom(0))))
-        self.assertEqual(parse("plus minus zero", "en"), Neg(Atom(0)))
+    def test_nested_zero_preserves_signs(self):
+        for code, text in (("en", "plus minus negative zero"), ("es", "más menos cero negativo")):
+            self.assertEqual(parse(text, code), Pos(Neg(Neg(Atom(0)))))
+        self.assertEqual(parse("menos menos cero", "es"), Neg(Neg(Atom(0))))
+        self.assertEqual(parse("plus minus zero", "en"), Pos(Neg(Atom(0))))
+        self.assertEqual(english.spell(Pos(Atom(0)), ordinal=True), "plus zeroth")
+
+    def test_explicit_signs_round_trip_through_writers(self):
+        for lang, code in ((english, "en"), (spanish, "es")):
+            for tree in (Pos(Atom(2)), Pos(Neg(Atom(2))), Neg(Pos(Atom(2))), Pos(Pos(Atom(0)))):
+                with self.subTest(lang=code, tree=tree):
+                    self.assertEqual(lang.interpret(lang.lexicalise(tree)), tree)
+                    self.assertEqual(parse(lang.spell(tree), code), tree)
+            self.assertEqual(lang.analyse(2).tree, Atom(2))
+        with self.assertRaises(ValueError):
+            english.spell(Pos(Atom(2)), context="things")
+        with self.assertRaises(ValueError):
+            english.lexicalise(Pos(Mul(Atom(1), Atom(12))))
 
     def test_recursive_signs_preserve_scope_and_wording(self):
         for lang, code, adjective, forms in (
@@ -292,7 +308,8 @@ assert 'numerals.japanese.parsing' not in sys.modules
             expected = lang.SignPhrase(lang.PLUS, lang.SignPhrase(lang.MINUS, lang.SignPhrase(lang.PLUS, inner)))
             result, = parse_all(prefix + body, code)
             self.assertEqual(result.lexical_tree, expected)
-            self.assertEqual(result.tree, Neg(parse(body, code)))
+            self.assertEqual(result.tree, Pos(Neg(Pos(parse(body, code)))))
+            self.assertEqual(parse(lang.spell(result.tree), code), result.tree)
             self.assertEqual(lang.realise(expected), prefix + body)
 
     def test_recursive_signs_under_ordinal_and_inverted_order(self):
@@ -323,8 +340,7 @@ assert 'numerals.japanese.parsing' not in sys.modules
             with self.subTest(marker=marker):
                 signed = constructor(marker, base)
                 tree = compose(22, EN)
-                if marker in (english.NEGATIVE, english.MINUS):
-                    tree = Neg(tree)
+                tree = Neg(tree) if marker in (english.NEGATIVE, english.MINUS) else Pos(tree)
                 for phrase in (signed, english.OrdinalPhrase(signed)):
                     text = english.realise(phrase)
                     self.assertEqual(recognise(text, "en"), (phrase,))

@@ -17,6 +17,7 @@ from numerals import (
     Atom,
     Mul,
     Neg,
+    Pos,
     analyse,
     as_hundreds,
     compose,
@@ -25,6 +26,7 @@ from numerals import (
     formula,
     japanese,
     prefer_hundreds,
+    prefer_largest_unit,
     prefer_sequence,
     regroup,
     spanish,
@@ -90,6 +92,23 @@ class LanguageInterfaces(unittest.TestCase):
 
 
 class Arithmetic(unittest.TestCase):
+    def test_unary_plus_preserves_the_operand_value(self):
+        zero = Atom(0)
+        forms = (zero, Pos(zero), Neg(zero))
+        self.assertEqual(len(set(forms)), 3)
+        self.assertEqual([formula(x) for x in forms], ["0", "+0", "−0"])
+        self.assertEqual({evaluate(x) for x in forms}, {0})
+        self.assertEqual(compose(0, EN), zero)
+        self.assertEqual(compose(2, EN), Atom(2))
+        tree = Pos(Neg(Add(Atom(2), Atom(3))))
+        self.assertEqual(evaluate(tree), -5)
+        self.assertEqual(formula(tree), "+−(2 + 3)")
+
+    def test_signed_regrouping_preserves_scope(self):
+        tree = Pos(Neg(compose(10**9, ES)))
+        self.assertEqual(regroup(tree, ES_MILLARDO), Pos(Neg(compose(10**9, ES_MILLARDO))))
+        self.assertEqual(prefer_largest_unit(tree), prefer_largest_unit(tree.operand.operand))
+
     def test_bracketing_changes_the_value(self):
         a, b, c = Atom(2), Atom(3), Atom(4)
         first = Neg(Mul(Add(a, b), c))

@@ -11,6 +11,7 @@ from numerals import (
     DigitReading,
     Mul,
     Neg,
+    Pos,
     ReadingAnalysis,
     SequenceReading,
     analyse,
@@ -111,8 +112,9 @@ class DecimalReadings(unittest.TestCase):
             SequenceReading((Atom(1),))
         with self.assertRaises(ValueError):
             SequenceReading(())
-        with self.assertRaises(ValueError):
-            SequenceReading((CardinalReading(Neg(Atom(1))),))
+        for signed in (Neg(Atom(1)), Neg(Atom(0)), Pos(Atom(0)), Pos(Atom(1))):
+            with self.assertRaises(ValueError):
+                SequenceReading((CardinalReading(signed),))
         with self.assertRaises(ValueError):
             spell(SequenceReading((CardinalReading(Add(Atom(7), Atom(4))),)), "en")
 

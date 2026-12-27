@@ -2,31 +2,31 @@
 
 import unittest
 
-from numerals import Atom, Neg, parse, parse_all, recognise
+from numerals import Atom, Neg, Pos, parse, parse_all, recognise
 from numerals import spanish as es
 
 
 class SpanishSigns(unittest.TestCase):
     def test_wording_survives_recognition(self):
         five = es.Lexeme("cinco")
+        bare = Atom(5)
         cases = {
-            "cinco": five,
-            "más cinco": es.SignPhrase(es.PLUS, five),
-            "cinco positivo": es.ModifiedNumeral(es.POSITIVO, five),
-            "positivo cinco": es.ModifiedNumeral(es.POSITIVO, five, preposed=True),
-            "menos cinco": es.SignPhrase(es.MINUS, five),
-            "cinco negativo": es.ModifiedNumeral(es.NEGATIVO, five),
-            "negativo cinco": es.ModifiedNumeral(es.NEGATIVO, five, preposed=True),
+            "cinco": (five, bare),
+            "más cinco": (es.SignPhrase(es.PLUS, five), Pos(bare)),
+            "cinco positivo": (es.ModifiedNumeral(es.POSITIVO, five), Pos(bare)),
+            "positivo cinco": (es.ModifiedNumeral(es.POSITIVO, five, preposed=True), Pos(bare)),
+            "menos cinco": (es.SignPhrase(es.MINUS, five), Neg(bare)),
+            "cinco negativo": (es.ModifiedNumeral(es.NEGATIVO, five), Neg(bare)),
+            "negativo cinco": (es.ModifiedNumeral(es.NEGATIVO, five, preposed=True), Neg(bare)),
         }
-        self.assertEqual(len(set(cases.values())), len(cases))
-        for text, phrase in cases.items():
+        self.assertEqual(len({phrase for phrase, _ in cases.values()}), len(cases))
+        for text, (phrase, expected) in cases.items():
             with self.subTest(text=text):
                 self.assertEqual(recognise(text, "es"), (phrase,))
                 self.assertEqual(es.realise(phrase), text)
-                expected = Neg(Atom(5)) if text in ("menos cinco", "cinco negativo", "negativo cinco") else Atom(5)
                 self.assertEqual(parse(text, "es"), expected)
                 self.assertEqual(es.interpret(phrase), expected)
-        self.assertEqual(recognise("  MA\u0301S  CINCO ", "es"), (cases["más cinco"],))
+        self.assertEqual(recognise("  MA\u0301S  CINCO ", "es"), (cases["más cinco"][0],))
 
     def test_adjective_position_survives_the_round_trip(self):
         for n, adjective in [(21_021, es.POSITIVO), (-21_021, es.NEGATIVO)]:
@@ -46,7 +46,7 @@ class SpanishSigns(unittest.TestCase):
         self.assertEqual(result.lexical_tree, phrase)
         self.assertEqual(result.lexemes, ("uno", "positivo"))
         self.assertIn("positivo → positiva (feminine agreement)", result.changes)
-        self.assertEqual(result.tree, Atom(1))
+        self.assertEqual(result.tree, Pos(Atom(1)))
         self.assertEqual(es.syllable_count(phrase, gender="feminine"), 6)
         self.assertFalse(recognise("una positiva", "es", gender="standalone"))
         self.assertFalse(recognise("cinco positiva", "es", gender="masculine"))
@@ -70,7 +70,7 @@ class SpanishSigns(unittest.TestCase):
                 self.assertEqual(es.syllable_count(phrase, gender="feminine"),
                                  es.syllable_count(base, gender="feminine") + extra)
                 tree = es.interpret(base)
-                self.assertEqual(parse(text, "es"), Neg(tree) if marker in (es.MINUS, es.NEGATIVO) else tree)
+                self.assertEqual(parse(text, "es"), Neg(tree) if marker in (es.MINUS, es.NEGATIVO) else Pos(tree))
 
     def test_no_regrouping_or_global_sign_preference(self):
         a, b = es.generate(10**9)
@@ -78,7 +78,7 @@ class SpanishSigns(unittest.TestCase):
         for base in (a, b):
             phrase = es.SignPhrase(es.PLUS, base)
             text = es.realise(phrase)
-            self.assertEqual(parse(text, "es", menos_or_negativo="negativo"), es.interpret(base))
+            self.assertEqual(parse(text, "es", menos_or_negativo="negativo"), Pos(es.interpret(base)))
             self.assertEqual(recognise(text, "es"), (phrase,))
         self.assertFalse(recognise("más un millardo", "es", millardo=False))
         self.assertFalse(recognise("negativo cinco", "es", menos_or_negativo="menos"))

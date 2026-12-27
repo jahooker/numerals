@@ -13,9 +13,11 @@ from ..english.lexicon import (
     GROSS,
     GROUP_HEADS,
     GROUP_SIZES,
+    MINUS,
     MYRIAD,
     NEGATIVE,
     NEGATIVE_MARKERS,
+    PLUS,
     SCORE,
     SCORE_REMAINDERS,
     VALUES,
@@ -34,8 +36,9 @@ from ..english.syntax import (
     SignPhrase,
     TensCompound,
     UnsignedNumeral,
+    with_marker,
 )
-from ..expressions import Add, Atom, Expr, Half, Mul, Neg, compose, evaluate
+from ..expressions import Add, Atom, Expr, Half, Mul, Neg, Pos, compose, evaluate
 
 if TYPE_CHECKING:
     from ..parsing.recognition import Match
@@ -89,7 +92,7 @@ def _interpret(phrase: Numeral | OrdinalPhrase, units: Mapping[Lexeme, int]) -> 
             return product if post_head is None else Add(product, _interpret(post_head, units))
         case SignPhrase(marker, body) | ModifiedNumeral(marker, body):
             magnitude = _interpret(body, units)
-            return Neg(magnitude) if marker in NEGATIVE_MARKERS else magnitude
+            return Neg(magnitude) if marker in NEGATIVE_MARKERS else Pos(magnitude)
         case SequencePhrase():
             raise ValueError("a sequence has no single cardinal denotation")
         case _:
@@ -112,7 +115,7 @@ def analyse_match(match: Match[Numeral | OrdinalPhrase]) -> Optional[EnglishAnal
 
 
 def has_half(tree: int | Expr) -> bool:
-    if isinstance(tree, Neg):
+    while isinstance(tree, (Pos, Neg)):
         tree = tree.operand
     return isinstance(tree, Half) or (isinstance(tree, Add) and isinstance(tree.right, Half))
 
@@ -131,14 +134,25 @@ def counting_unit(tree: int | Expr) -> Optional[int]:
     return None
 
 
+def signed_phrase(sign: Pos | Neg, body: Numeral, negative: Lexeme = NEGATIVE) -> Numeral:
+    """Only the innermost sign can be realised as an adjective."""
+    if isinstance(body, (NumeralPhrase, HalfPhrase, PostposedHalfPhrase)) and body.head in COUNTING_HEADS:
+        raise ValueError("expected an unsigned count")
+    if isinstance(sign, Pos):
+        return SignPhrase(PLUS, body)
+    if isinstance(body, (SignPhrase, ModifiedNumeral)):
+        return SignPhrase(MINUS, body)
+    return with_marker(negative, body)
+
+
 def phrase_for_expression(tree: Expr, scale: Mapping[int, Lexeme]) -> Numeral:
     """Decode explicit arithmetic inputs for the legacy lexicalise interface."""
     if isinstance(tree, Mul):
         unit = counting_unit(tree)
         if unit is not None and unit not in scale:
             return NumeralPhrase.grouped(_magnitude(tree.left, scale), GROUP_HEADS[unit])
-    if isinstance(tree, Neg):
-        return ModifiedNumeral(NEGATIVE, _magnitude(tree.operand, scale))
+    if isinstance(tree, (Pos, Neg)):
+        return signed_phrase(tree, phrase_for_expression(tree.operand, scale))
     return _magnitude(tree, scale)
 
 

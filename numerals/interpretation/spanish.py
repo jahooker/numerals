@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
 from ..analysis import SpanishAnalysis
-from ..expressions import Add, Atom, Expr, Mul, Neg, compose, evaluate
+from ..expressions import Add, Atom, Expr, Mul, Neg, Pos, compose, evaluate
 from ..spanish.lexicon import CARDINALS, HUNDREDS, NEGATIVE_MARKERS, Lexeme
 from ..spanish.scales import ES, SCALE, Scale, inventory
 from ..spanish.syntax import (
@@ -49,7 +49,7 @@ def interpret(phrase: LexicalTree, *, scale: type[Scale] | Mapping[int, Lexeme] 
                 return base if post_head is None else Add(base, read(post_head))
             case SignPhrase(marker, body) | ModifiedNumeral(marker, body):
                 magnitude = read(body)
-                return Neg(magnitude) if marker in NEGATIVE_MARKERS else magnitude
+                return Neg(magnitude) if marker in NEGATIVE_MARKERS else Pos(magnitude)
             case _:
                 raise TypeError("expected a Spanish cardinal phrase")
 

@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterable
 from itertools import chain
 from typing import Optional, TypeVar
 
-from .expressions import Add, Atom, Expr, Half, Mul, Neg
+from .expressions import Add, Atom, Expr, Half, Mul, Neg, Pos
 
 Preference = Callable[[Expr], int]
 T = TypeVar("T")
@@ -30,7 +30,7 @@ def select(alternatives: Iterable[T], preference: Optional[Callable[[T], int]] =
 
 def prefer_largest_unit(tree: Expr) -> int:
     """Rank by the leading unit, ignoring the sign and any remainder."""
-    if isinstance(tree, Neg):
+    while isinstance(tree, (Pos, Neg)):
         tree = tree.operand
     if isinstance(tree, Add):
         tree = tree.left

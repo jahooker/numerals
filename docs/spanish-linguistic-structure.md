@@ -82,14 +82,17 @@ It tells us little about its frequency or regional distribution.
 >>> all(recognise(t, "es") == (p,) for t, p in zip(texts, phrases))
 True
 >>> len(set(phrases)), len({parse(t, "es") for t in texts})
-(4, 1)
->>> es.spell(parse("más cinco", "es"))
+(4, 2)
+>>> es.spell(parse("cinco positivo", "es"))
+'más cinco'
+>>> es.spell(es.denote(phrases[2]))
 'cinco'
 
 ```
 
-Why did *más* disappear in the last line?
-The writer received only the arithmetic tree.
+The four phrases yield two expressions, `Atom(5)` and `Pos(Atom(5))`.
+Both evaluate to 5. The writer gives *más cinco* for the explicit plus
+and *cinco* for the integer.
 To reproduce the wording, keep the result of `recognise` or the
 `lexical_tree` from `parse_all`, along with the agreement context.
 
@@ -102,7 +105,7 @@ To reproduce the wording, keep the result of `recognise` or the
   by rendering the whole phrase.
   The `menos_or_negativo` filter applies to each negative marker.
   Leave it unset to accept a mixture such as *menos dos negativo*.
-* Interpretation gives *más* and *positivo* the same arithmetic effect.
+* Both *más* and *positivo* wrap their operand in one `Pos`.
   Both *menos* and *negativo* wrap the magnitude in one `Neg`.
   The original grouping survives.
 
