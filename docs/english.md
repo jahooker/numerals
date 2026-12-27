@@ -181,6 +181,14 @@ python3 -m numerals -l en --context pairs 004405
 python3 -m numerals -l en --context year --explain 1901 2012
 ```
 
+When you supply a sequence, an explicit context checks its grouping.
+For example, *twenty twelve* fits both `pairs` and `year`.
+The flat sequence (0, 0, 1) fits `digits` only, even though all three
+contexts can produce the words *oh oh one*.
+An incompatible context raises `ValueError`.
+Omit the context to realise the supplied sequence freely,
+or pass its digits to choose a new grouping.
+
 Use a string with `Writer.bunched()` to preserve leading zeros. Set `step` to the
 group size and `start` to the length of a shorter first group. For
 compatibility, `digitwise(101)` reads each group as a cardinal, giving

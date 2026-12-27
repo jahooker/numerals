@@ -39,6 +39,7 @@ from ..interpretation.english import (
     SCORE_SIZE,
     counting_unit,
     fits_position,
+    fits_sequence,
     has_half,
     interpret,
     phrase_for_expression,
@@ -128,6 +129,8 @@ def reading_context(source: int | str | Reading, context: Optional[str]) -> str:
         raise TypeError("context must be a string")
     if context not in ("number", "things", *DIGIT_CONTEXTS):
         raise ValueError(f"unknown English context {context!r}")
+    if isinstance(source, NumberSequence) and not fits_sequence(source, context):
+        raise ValueError(f"sequence grouping is incompatible with the {context} context")
     if context in DIGIT_CONTEXTS and isinstance(source, Expr) and not fits_position(source, context):
         raise ValueError(f"expected an unsigned whole cardinal fitting the {context} context")
     return context

@@ -182,6 +182,52 @@ class DecimalReadings(unittest.TestCase):
                 with self.subTest(context=context, tree=tree), self.assertRaises(ValueError):
                     spell(tree, "en", context=context)
 
+    def test_explicit_groupings_must_match_the_requested_context(self):
+        contexts = ("digits", "pairs", "year")
+        for source, target in product(contexts, repeat=2):
+            with self.subTest(source=source, target=target):
+                reading = parse_reading("oh oh one", "en", context=source)
+                if source == target:
+                    self.assertIs(analyse(reading, "en", context=target).reading, reading)
+                else:
+                    with self.assertRaises(ValueError):
+                        spell(reading, "en", context=target)
+                    with self.assertRaises(ValueError):
+                        english.lexicalise(reading, context=target)
+
+    def test_explicit_sequences_reject_incompatible_widths_and_alignment(self):
+        writer = Writer()
+        for words, source, target in [
+            ("twenty twelve", "year", "digits"),
+            ("twenty twelve", "pairs", "number"),
+            ("twenty twelve", "pairs", "things"),
+            ("one two", "digits", "pairs"),
+            ("one two", "digits", "year"),
+            ("one twelve", "year", "pairs"),
+            ("twenty one", "pairs", "year"),
+            ("twelve thirty-four five", "pairs", "year"),
+        ]:
+            with self.subTest(words=words, target=target):
+                reading = parse_reading(words, "en", context=source)
+                with self.assertRaises(ValueError):
+                    writer.analyse_reading(reading, context=target)
+                self.assertEqual(writer.spell(reading), words)
+
+    def test_explicit_sequences_can_share_contexts(self):
+        for words, contexts in [
+            ("oh one", ("digits", "pairs", "year")),
+            ("twenty twelve", ("pairs", "year")),
+            ("nineteen oh one", ("pairs", "year")),
+            ("oh oh forty-four oh five", ("pairs",)),
+        ]:
+            reading = parse_reading(words, "en")
+            for context in contexts:
+                with self.subTest(words=words, context=context):
+                    result = analyse(reading, "en", context=context)
+                    self.assertIs(result.reading, reading)
+                    self.assertEqual(result.text, words)
+                    self.assertEqual(parse_reading(result.text, "en", context=context), reading)
+
     def test_unavailable_structured_readings(self):
         for code in ("es", "ja"):
             with self.subTest(language=code), self.assertRaises(ValueError):

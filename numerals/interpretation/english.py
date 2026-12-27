@@ -131,6 +131,30 @@ def has_half(tree: int | Expr) -> bool:
     return isinstance(tree, Half) or (isinstance(tree, Add) and isinstance(tree.right, Half))
 
 
+def fits_sequence(reading: NumberSequence, context: str) -> bool:
+    """Check the supplied boundaries without flattening or regrouping the sequence."""
+    def digit(part: Reading) -> bool:
+        return isinstance(part, Atom) and part.value < 10
+
+    def pair(part: Reading) -> bool:
+        if isinstance(part, NumberSequence):
+            return len(part.parts) == 2 and part.parts[0] == Atom(0) and digit(part.parts[1])
+        return 10 <= evaluate(part) < 100
+
+    parts = reading.parts
+    if context == "digits":
+        return all(map(digit, parts))
+    if context not in ("pairs", "year"):
+        return False
+    # A single padded pair such as "oh one" has no outer sequence.
+    if pair(reading):
+        return True
+    if context == "year":
+        return len(parts) == 2 and (digit(parts[0]) or pair(parts[0])) and pair(parts[1])
+    # Pairs align from the left, so only the last group may be a single digit.
+    return all(map(pair, parts[:-1])) and (digit(parts[-1]) or pair(parts[-1]))
+
+
 def fits_position(tree: Expr, context: str) -> bool:
     """A whole cardinal filling one digit, pair or year must fit its width."""
     if isinstance(tree, (Neg, Pos)) or has_half(tree):

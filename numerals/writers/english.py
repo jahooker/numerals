@@ -422,7 +422,7 @@ class Writer:
         if context is None and isinstance(source, Expr):
             context = self._cardinal_context(source)
         context = readings.reading_context(source, context)
-        if context == "things" and isinstance(source, (str, NumberSequence)):
+        if context == "things" and isinstance(source, str):
             raise ValueError("counting things requires a cardinal count")
         phrases: Phrases = {}
         cardinal_context = "things" if context == "things" else "number"
