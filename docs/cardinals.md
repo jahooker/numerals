@@ -1,0 +1,130 @@
+# Cardinals
+
+Consider the language of English cardinal numerals.
+Among the strings in this language are:
+
+- "one", "two", "three"
+- "sixteen", "forty two", "three hundred"
+- "two thousand and twenty six"
+
+## Lexemes
+
+A **lexeme** is an abstract unit of vocabulary.
+In the linguistic literature,
+lexemes are typically indicated with capitals: TWO.
+
+We implement lexemes with the `Lexeme` class:
+
+```python
+class Lexeme:
+    """A vocabulary item."""
+```
+
+## Forms
+
+The distinction between lexemes and word forms is more apparent with verbs.
+Consider:
+
+- *Ketil left yesterday.*
+- *Ketil leaves tomorrow.*
+
+Both of these sentences feature the lexeme LEAVE,
+but each expresses it in a different form.
+The first sentence uses the form *left*;
+the second uses *leaves*.
+In the linguistic literature,
+word forms are typically indicated with italics: *two*.
+
+## Occurrences
+
+Each use of a word form is a separate **occurrence** of that form.
+
+## The medium of realisation
+
+Word forms are realised by various means.
+We can spell them; we can speak them.
+
+## Language users
+
+Two users of a language can choose different spellings or pronunciation,
+even for the same form.
+
+In writing, this is apparent in different speakers' spellings of the same word: you write "color"; I write "colour".
+In speech, this is apparent through different speakers' pronunciations of the same word: you say /ɡɹæs/; I say /ɡɹɑːs/.
+
+## Cardinals
+
+An expression like *two* is a **cardinal numeral**.
+We will call the grammatical category **Cardinal**.
+
+ONE, TWO, and THREE are cardinals.
+Their membership in Cardinal is intrinsic.
+
+```python
+class CardinalLexeme(Lexeme):
+    """A lexeme in the category of Cardinals."""
+
+
+ONE = CardinalLexeme()
+TWO = CardinalLexeme()
+THREE = CardinalLexeme()
+```
+
+Each call to `CardinalLexeme` creates a new lexeme.
+
+```pycon
+>>> from numerals import ONE, TWO, THREE
+>>> ONE is ONE
+True
+>>> ONE is TWO
+False
+
+```
+
+The name `TWO` refers to the lexeme TWO.
+
+## The morphology of cardinals
+
+Consider the cardinal expressions *sixteen* and *sixty*.
+*sixty* and *sixteen* are derived lexemes with morphological structure.
+*sixty* consists of the morphemes *six* and *-ty*.
+*sixteen* consists of the morphemes *six* and *-teen*.
+
+## The syntax of cardinals
+
+In our grammar, *sixty two* and *six hundred* are complex cardinal expressions.
+Neither is a lexeme.
+Each belongs to Cardinal by virtue of a different syntactic rule.
+
+- In *sixty two*, a tens numeral (*twenty*, *thirty*, …, *ninety*)
+  combines with a following units numeral (*one*, *two*, …, *nine*).
+- In *six hundred*, a cardinal expression (*six*) serves as the multiplier
+  of a following scale word (*hundred*).
+
+The first rule also admits *twenty one*.
+Neither rule admits *two one*.
+The first word is not a tens numeral,
+and the second is not a scale word.
+
+The multiplier can itself be a complex cardinal expression.
+In *sixty two thousand*, the first rule forms *sixty two*
+and the second combines it with *thousand*.
+This ability to embed one cardinal expression within another
+allows us to build expressions of arbitrary length.
+
+## The semantics of cardinals
+
+The two syntactic rules have different interpretations.
+In *sixty two* we add ($60 + 2$).
+In *six hundred* we multiply ($6 \times 100$).
+In *sixty two thousand* we do both ($(60 + 2) \times 1000$).
+
+The semantics of English cardinals appear quite straightforward:
+to a first approximation, they appear to denote integers
+(elements of $\mathbb{Z}$).
+English cardinals are used to denote the cardinality of collections.
+
+## Further reading
+
+For more information on lexemes, word forms, and grammatical words, see:
+[*The Lexicon*, §1.4](https://assets.cambridge.org/97805218/39327/excerpt/9780521839327_excerpt.pdf#page=9), by James Pustejovsky and Olga Batiukova.
