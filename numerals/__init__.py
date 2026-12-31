@@ -1,29 +1,9 @@
-"""The grammar of English cardinals."""
+"""The lexicon of English cardinals."""
 
-from dataclasses import dataclass
-
-
-class Lexeme:
-    """A lexical unit."""
-
-
-class CardinalLexeme(Lexeme):
-    """A lexeme in the category of cardinals."""
-
-
-@dataclass(frozen=True, eq=False)
-class TeenLexeme(CardinalLexeme):
-    """A cardinal lexeme derived by suffixing -teen."""
-
-    base: CardinalLexeme
-
-
-@dataclass(frozen=True, eq=False)
-class TensLexeme(CardinalLexeme):
-    """A cardinal lexeme derived by suffixing -ty."""
-
-    base: CardinalLexeme
-
+from .cardinals import CardinalLexeme as CardinalLexeme
+from .cardinals import Lexeme as Lexeme
+from .teens import TeenLexeme as TeenLexeme
+from .tens import TensLexeme as TensLexeme
 
 ONE = CardinalLexeme()
 TWO = CardinalLexeme()
