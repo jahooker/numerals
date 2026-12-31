@@ -59,40 +59,49 @@ We will call the grammatical category **Cardinal**.
 
 The lexemes from ONE to TWELVE are cardinals.
 Their membership in Cardinal is intrinsic.
+Of these, only ONE to NINE can follow SIXTY to form a cardinal like *sixty two*.
+We call these nine lexemes **unit lexemes**.
 
 ```python
 class CardinalLexeme(Lexeme):
     """A lexeme in the category of Cardinals."""
 
 
-ONE = CardinalLexeme()
-TWO = CardinalLexeme()
-THREE = CardinalLexeme()
-FOUR = CardinalLexeme()
-FIVE = CardinalLexeme()
-SIX = CardinalLexeme()
-SEVEN = CardinalLexeme()
-EIGHT = CardinalLexeme()
-NINE = CardinalLexeme()
+class UnitLexeme(CardinalLexeme):
+    """A cardinal lexeme from ONE to NINE."""
+
+
+ONE = UnitLexeme()
+TWO = UnitLexeme()
+THREE = UnitLexeme()
+FOUR = UnitLexeme()
+FIVE = UnitLexeme()
+SIX = UnitLexeme()
+SEVEN = UnitLexeme()
+EIGHT = UnitLexeme()
+NINE = UnitLexeme()
 TEN = CardinalLexeme()
 ELEVEN = CardinalLexeme()
 TWELVE = CardinalLexeme()
 ```
 
-Each call to `CardinalLexeme` creates a new lexeme.
+Each call to `CardinalLexeme` or `UnitLexeme` creates a new lexeme.
 
 ```pycon
->>> from numerals import CardinalLexeme
+>>> from numerals import CardinalLexeme, UnitLexeme
 >>> from numerals import ONE, TWO, THREE, FOUR, FIVE, SIX
 >>> from numerals import SEVEN, EIGHT, NINE, TEN, ELEVEN, TWELVE
 >>> ONE is ONE
 True
 >>> ONE is TWO
 False
->>> lexemes = {ONE, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE, TEN, ELEVEN, TWELVE}
+>>> units = (ONE, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE)
+>>> lexemes = {*units, TEN, ELEVEN, TWELVE}
 >>> len(lexemes)
 12
 >>> all(isinstance(lexeme, CardinalLexeme) for lexeme in lexemes)
+True
+>>> {lexeme for lexeme in lexemes if isinstance(lexeme, UnitLexeme)} == set(units)
 True
 
 ```
@@ -252,6 +261,41 @@ In *sixty two thousand*, the first rule forms *sixty two*
 and the second combines it with *thousand*.
 This ability to embed one cardinal expression within another
 allows us to build expressions of arbitrary length.
+
+### Tens and units
+
+The first rule specifies the category of each constituent and their order.
+We implement it with `TensAndUnits`.
+
+```python
+@dataclass(frozen=True)
+class TensAndUnits:
+    """A tens lexeme followed by a unit lexeme, as in *sixty two*."""
+
+    tens: TensLexeme
+    units: UnitLexeme
+```
+
+In *sixty two*, SIXTY and TWO are the two immediate constituents.
+SIX is the morphological base of SIXTY.
+
+```pycon
+>>> from numerals import TensAndUnits
+>>> sixty_two = TensAndUnits(SIXTY, TWO)
+>>> sixty_two.tens is SIXTY
+True
+>>> sixty_two.units is TWO
+True
+>>> sixty_two.tens.base is SIX
+True
+>>> isinstance(sixty_two, CardinalLexeme)
+False
+
+```
+
+The type checker `ty` flags the first argument in `TensAndUnits(TWO, TWO)`
+and the second in `TensAndUnits(SIXTY, SIXTY)`.
+Python accepts both calls at runtime.
 
 ## The semantics of cardinals
 

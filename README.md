@@ -4,7 +4,8 @@ How do English speakers form cardinal expressions?
 
 ## Documentation
 
-[Cardinals](docs/cardinals.md) introduces `CardinalLexeme`, `TeenLexeme` and `TensLexeme`.
+[Cardinals](docs/cardinals.md) introduces the English cardinal lexemes
+and shows how `TensAndUnits` combines SIXTY and TWO to form *sixty two*.
 
 ## Working through the examples
 
