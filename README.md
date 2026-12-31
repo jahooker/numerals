@@ -1,7 +1,7 @@
 # Numerals
 
 How do English speakers form cardinal expressions?
-We start with *one*, *two* and *three* and build a grammar one linguistic problem at a time.
+We start with the lexemes ONE to TEN and build a grammar one linguistic problem at a time.
 
 ## Documentation
 

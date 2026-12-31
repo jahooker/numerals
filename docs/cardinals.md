@@ -57,7 +57,7 @@ In speech, this is apparent through different speakers' pronunciations of the sa
 An expression like *two* is a **cardinal numeral**.
 We will call the grammatical category **Cardinal**.
 
-ONE, TWO, and THREE are cardinals.
+The ten lexemes from ONE to TEN are cardinals.
 Their membership in Cardinal is intrinsic.
 
 ```python
@@ -68,16 +68,29 @@ class CardinalLexeme(Lexeme):
 ONE = CardinalLexeme()
 TWO = CardinalLexeme()
 THREE = CardinalLexeme()
+FOUR = CardinalLexeme()
+FIVE = CardinalLexeme()
+SIX = CardinalLexeme()
+SEVEN = CardinalLexeme()
+EIGHT = CardinalLexeme()
+NINE = CardinalLexeme()
+TEN = CardinalLexeme()
 ```
 
 Each call to `CardinalLexeme` creates a new lexeme.
 
 ```pycon
->>> from numerals import ONE, TWO, THREE
+>>> from numerals import CardinalLexeme
+>>> from numerals import ONE, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE, TEN
 >>> ONE is ONE
 True
 >>> ONE is TWO
 False
+>>> lexemes = {ONE, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE, TEN}
+>>> len(lexemes)
+10
+>>> all(isinstance(lexeme, CardinalLexeme) for lexeme in lexemes)
+True
 
 ```
 
