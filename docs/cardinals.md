@@ -150,6 +150,41 @@ False
 
 ```
 
+### Derivation with *-ty*
+
+SIXTY and SIXTEEN share the base SIX.
+We use `TensLexeme` for derivation with *-ty*
+and `TeenLexeme` for derivation with *-teen*.
+
+```pycon
+>>> from numerals import TensLexeme, TWENTY, THIRTY, FORTY, FIFTY
+>>> from numerals import SIXTY, SEVENTY, EIGHTY, NINETY
+>>> SIXTY.base is SIXTEEN.base is SIX
+True
+>>> tens = (TWENTY, THIRTY, FORTY, FIFTY, SIXTY, SEVENTY, EIGHTY, NINETY)
+>>> all(isinstance(lexeme, TensLexeme) for lexeme in tens)
+True
+>>> bases = (TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE)
+>>> tuple(lexeme.base for lexeme in tens) == bases
+True
+
+```
+
+As with *-teen*, any cardinal lexeme can serve as the base.
+We can construct a potential lexeme for *onety*,
+although our lexicon lists TEN as a simple cardinal.
+We can also apply the rule recursively.
+
+```pycon
+>>> TensLexeme(ONE).base is ONE
+True
+>>> TensLexeme(SIXTY).base is SIXTY
+True
+>>> TensLexeme(SIX) == SIXTY
+False
+
+```
+
 ## The syntax of cardinals
 
 In our grammar, *sixty two* and *six hundred* are complex cardinal expressions.

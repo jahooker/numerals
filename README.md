@@ -1,12 +1,13 @@
 # Numerals
 
 How do English speakers form cardinal expressions?
-We start with the simple lexemes ONE to TWELVE
-and derive THIRTEEN to NINETEEN by suffixing *-teen*.
+We start with the simple lexemes ONE to TWELVE.
+We derive THIRTEEN to NINETEEN by suffixing *-teen*
+and TWENTY to NINETY by suffixing *-ty*.
 
 ## Documentation
 
-[Cardinals](docs/cardinals.md) introduces `CardinalLexeme` and `TeenLexeme`.
+[Cardinals](docs/cardinals.md) introduces `CardinalLexeme`, `TeenLexeme` and `TensLexeme`.
 
 ## Working through the examples
 
