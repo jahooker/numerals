@@ -1,9 +1,6 @@
 # Numerals
 
 How do English speakers form cardinal expressions?
-We start with the simple lexemes ONE to TWELVE.
-We derive THIRTEEN to NINETEEN by suffixing *-teen*
-and TWENTY to NINETY by suffixing *-ty*.
 
 ## Documentation
 
@@ -23,5 +20,5 @@ python3 -m doctest docs/*.md
 
 ## Python version support
 
-The code and examples target Python 3.10 and later.
+The code targets Python 3.11 and later.
 See the [style guide](docs/style.md) for development conventions.
