@@ -110,6 +110,46 @@ Consider the cardinal expressions *sixteen* and *sixty*.
 *sixty* consists of the morphemes *six* and *-ty*.
 *sixteen* consists of the morphemes *six* and *-teen*.
 
+### Derivation with *-teen*
+
+We represent SIXTEEN as a single lexeme with SIX as its base.
+The class `TeenLexeme` tells us which suffix was used.
+Even in THIRTEEN, where the stem takes the form *thir-*, the base is THREE.
+
+```pycon
+>>> from numerals import TeenLexeme, THIRTEEN, FOURTEEN, FIFTEEN, SIXTEEN
+>>> from numerals import SEVENTEEN, EIGHTEEN, NINETEEN
+>>> isinstance(SIXTEEN, CardinalLexeme)
+True
+>>> SIXTEEN.base is SIX
+True
+>>> teens = (THIRTEEN, FOURTEEN, FIFTEEN, SIXTEEN, SEVENTEEN, EIGHTEEN, NINETEEN)
+>>> tuple(teen.base for teen in teens) == (THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE)
+True
+
+```
+
+The rule accepts any cardinal lexeme as its base.
+It can even apply to its own output.
+This lets us explore potential formations such as *eleventeen* and *thirteenteen*,
+although we list only THIRTEEN to NINETEEN as established *-teen* lexemes.
+
+```pycon
+>>> TeenLexeme(ELEVEN).base is ELEVEN
+True
+>>> TeenLexeme(THIRTEEN).base is THIRTEEN
+True
+
+```
+
+Each call creates a distinct lexeme, even if we supply the same base.
+
+```pycon
+>>> TeenLexeme(SIX) == SIXTEEN
+False
+
+```
+
 ## The syntax of cardinals
 
 In our grammar, *sixty two* and *six hundred* are complex cardinal expressions.
