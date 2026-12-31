@@ -57,7 +57,7 @@ In speech, this is apparent through different speakers' pronunciations of the sa
 An expression like *two* is a **cardinal numeral**.
 We will call the grammatical category **Cardinal**.
 
-The ten lexemes from ONE to TEN are cardinals.
+The lexemes from ONE to TWELVE are cardinals.
 Their membership in Cardinal is intrinsic.
 
 ```python
@@ -75,20 +75,23 @@ SEVEN = CardinalLexeme()
 EIGHT = CardinalLexeme()
 NINE = CardinalLexeme()
 TEN = CardinalLexeme()
+ELEVEN = CardinalLexeme()
+TWELVE = CardinalLexeme()
 ```
 
 Each call to `CardinalLexeme` creates a new lexeme.
 
 ```pycon
 >>> from numerals import CardinalLexeme
->>> from numerals import ONE, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE, TEN
+>>> from numerals import ONE, TWO, THREE, FOUR, FIVE, SIX
+>>> from numerals import SEVEN, EIGHT, NINE, TEN, ELEVEN, TWELVE
 >>> ONE is ONE
 True
 >>> ONE is TWO
 False
->>> lexemes = {ONE, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE, TEN}
+>>> lexemes = {ONE, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE, TEN, ELEVEN, TWELVE}
 >>> len(lexemes)
-10
+12
 >>> all(isinstance(lexeme, CardinalLexeme) for lexeme in lexemes)
 True
 
@@ -97,6 +100,10 @@ True
 The name `TWO` refers to the lexeme TWO.
 
 ## The morphology of cardinals
+
+In our grammar of present-day English,
+we treat ONE to TWELVE as morphologically simple.
+We therefore assign no internal structure to *eleven* or *twelve*.
 
 Consider the cardinal expressions *sixteen* and *sixty*.
 *sixty* and *sixteen* are derived lexemes with morphological structure.
