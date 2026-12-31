@@ -112,9 +112,23 @@ Consider the cardinal expressions *sixteen* and *sixty*.
 
 ### Derivation with *-teen*
 
-We represent SIXTEEN as a single lexeme with SIX as its base.
-The class `TeenLexeme` tells us which suffix was used.
-Even in THIRTEEN, where the stem takes the form *thir-*, the base is THREE.
+Among the English cardinal lexemes are those derived by suffixing *-teen*:
+THIRTEEN, FOURTEEN, FIFTEEN, etc.
+
+SIXTEEN, for example, we represent as a single lexeme with SIX as its base.
+
+Such "teen cardinals" are implemented with the class `TeenLexeme`.
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True, eq=False)
+class TeenLexeme(CardinalLexeme):
+    """A cardinal lexeme derived by suffixing -teen."""
+
+    base: CardinalLexeme
+```
 
 ```pycon
 >>> from numerals import TeenLexeme, THIRTEEN, FOURTEEN, FIFTEEN, SIXTEEN
@@ -124,15 +138,17 @@ True
 >>> SIXTEEN.base is SIX
 True
 >>> teens = (THIRTEEN, FOURTEEN, FIFTEEN, SIXTEEN, SEVENTEEN, EIGHTEEN, NINETEEN)
+>>> all(isinstance(lexeme, TeenLexeme) for lexeme in teens)
+True
 >>> tuple(teen.base for teen in teens) == (THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE)
 True
 
 ```
 
-The rule accepts any cardinal lexeme as its base.
-It can even apply to its own output.
-This lets us explore potential formations such as *eleventeen* and *thirteenteen*,
-although we list only THIRTEEN to NINETEEN as established *-teen* lexemes.
+Any cardinal lexeme can be the base of a teen lexeme.
+This derivational rule can even apply to its own output,
+producing such potential formations as *eleventeen* and *thirteenteen*.
+We name only THIRTEEN to NINETEEN as established *-teen* lexemes.
 
 ```pycon
 >>> TeenLexeme(ELEVEN).base is ELEVEN
@@ -142,7 +158,10 @@ True
 
 ```
 
-Each call creates a distinct lexeme, even if we supply the same base.
+Each call to `TeenLexeme` creates a distinct lexeme,
+even with the same base.
+By specifying `eq=False`,
+we retain the identity-based equality inherited from `CardinalLexeme`.
 
 ```pycon
 >>> TeenLexeme(SIX) == SIXTEEN
@@ -152,9 +171,16 @@ False
 
 ### Derivation with *-ty*
 
-SIXTY and SIXTEEN share the base SIX.
-We use `TensLexeme` for derivation with *-ty*
-and `TeenLexeme` for derivation with *-teen*.
+Among English cardinals are those derived by suffixation with *-ty*.
+We use `TensLexeme` to implement this derivation.
+
+```python
+@dataclass(frozen=True, eq=False)
+class TensLexeme(CardinalLexeme):
+    """A cardinal lexeme derived by suffixing -ty."""
+
+    base: CardinalLexeme
+```
 
 ```pycon
 >>> from numerals import TensLexeme, TWENTY, THIRTY, FORTY, FIFTY
@@ -180,8 +206,28 @@ We can also apply the rule recursively.
 True
 >>> TensLexeme(SIXTY).base is SIXTY
 True
+
+```
+
+Each call to `TensLexeme` likewise creates a distinct lexeme,
+even with the same base.
+
+```pycon
 >>> TensLexeme(SIX) == SIXTY
 False
+
+```
+
+### Stem allomorphy
+
+The base of both THIRTEEN and THIRTY is THREE.
+In both derivatives, the stem takes the form *thir-*.
+Our implementation records the identity of the base.
+It does not yet represent stem allomorphy.
+
+```pycon
+>>> THIRTEEN.base is THIRTY.base is THREE
+True
 
 ```
 
