@@ -6,6 +6,7 @@ Develop for the [Python versions supported by Numerals](../README.md#python-vers
 
 ## Code
 
+- In general, follow [PEP 8](https://pep8.org/).
 - Use [semantic line breaks](https://sembr.org/).
 - Prefer declarative code to imperative code.
 
