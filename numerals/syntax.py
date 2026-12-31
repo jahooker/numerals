@@ -2,13 +2,12 @@
 
 from dataclasses import dataclass
 
-from .tens import TensLexeme
-from .units import UnitLexeme
+from .cardinals import CardinalExpression
 
 
 @dataclass(frozen=True)
-class TensAndUnits:
-    """A tens lexeme followed by a unit lexeme, as in *sixty two*."""
+class AdditivePhrase(CardinalExpression):
+    """Two cardinal expressions combined by addition."""
 
-    tens: TensLexeme
-    units: UnitLexeme
+    augend: CardinalExpression
+    addend: CardinalExpression

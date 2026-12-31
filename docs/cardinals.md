@@ -59,49 +59,52 @@ We will call the grammatical category **Cardinal**.
 
 The lexemes from ONE to TWELVE are cardinals.
 Their membership in Cardinal is intrinsic.
-Of these, only ONE to NINE can follow SIXTY to form a cardinal like *sixty two*.
-We call these nine lexemes **unit lexemes**.
+Each can also serve as a complete cardinal expression on its own.
+For example, TWO can occur by itself in *two books*.
 
 ```python
 class CardinalLexeme(Lexeme):
-    """A lexeme in the category of Cardinals."""
+    """A lexeme in the category of cardinals."""
 
 
-class UnitLexeme(CardinalLexeme):
-    """A cardinal lexeme from ONE to NINE."""
+class CardinalExpression:
+    """A complete cardinal expression."""
 
 
-ONE = UnitLexeme()
-TWO = UnitLexeme()
-THREE = UnitLexeme()
-FOUR = UnitLexeme()
-FIVE = UnitLexeme()
-SIX = UnitLexeme()
-SEVEN = UnitLexeme()
-EIGHT = UnitLexeme()
-NINE = UnitLexeme()
-TEN = CardinalLexeme()
-ELEVEN = CardinalLexeme()
-TWELVE = CardinalLexeme()
+class SimpleCardinalLexeme(CardinalLexeme, CardinalExpression):
+    """A morphologically simple cardinal that can stand alone."""
+
+
+ONE = SimpleCardinalLexeme()
+TWO = SimpleCardinalLexeme()
+THREE = SimpleCardinalLexeme()
+FOUR = SimpleCardinalLexeme()
+FIVE = SimpleCardinalLexeme()
+SIX = SimpleCardinalLexeme()
+SEVEN = SimpleCardinalLexeme()
+EIGHT = SimpleCardinalLexeme()
+NINE = SimpleCardinalLexeme()
+TEN = SimpleCardinalLexeme()
+ELEVEN = SimpleCardinalLexeme()
+TWELVE = SimpleCardinalLexeme()
 ```
 
-Each call to `CardinalLexeme` or `UnitLexeme` creates a new lexeme.
+Each call to `SimpleCardinalLexeme` creates a new lexeme.
 
 ```pycon
->>> from numerals import CardinalLexeme, UnitLexeme
+>>> from numerals import CardinalExpression, CardinalLexeme, SimpleCardinalLexeme
 >>> from numerals import ONE, TWO, THREE, FOUR, FIVE, SIX
 >>> from numerals import SEVEN, EIGHT, NINE, TEN, ELEVEN, TWELVE
 >>> ONE is ONE
 True
 >>> ONE is TWO
 False
->>> units = (ONE, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE)
->>> lexemes = {*units, TEN, ELEVEN, TWELVE}
+>>> lexemes = {ONE, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE, TEN, ELEVEN, TWELVE}
 >>> len(lexemes)
 12
->>> all(isinstance(lexeme, CardinalLexeme) for lexeme in lexemes)
+>>> all(isinstance(lexeme, SimpleCardinalLexeme) for lexeme in lexemes)
 True
->>> {lexeme for lexeme in lexemes if isinstance(lexeme, UnitLexeme)} == set(units)
+>>> isinstance(TWO, CardinalLexeme) and isinstance(TWO, CardinalExpression)
 True
 
 ```
@@ -133,7 +136,7 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True, eq=False)
-class TeenLexeme(CardinalLexeme):
+class TeenLexeme(CardinalLexeme, CardinalExpression):
     """A cardinal lexeme derived by suffixing -teen."""
 
     base: CardinalLexeme
@@ -185,7 +188,7 @@ We use `TensLexeme` to implement this derivation.
 
 ```python
 @dataclass(frozen=True, eq=False)
-class TensLexeme(CardinalLexeme):
+class TensLexeme(CardinalLexeme, CardinalExpression):
     """A cardinal lexeme derived by suffixing -ty."""
 
     base: CardinalLexeme
@@ -246,15 +249,9 @@ In our grammar, *sixty two* and *six hundred* are complex cardinal expressions.
 Neither is a lexeme.
 Each belongs to Cardinal by virtue of a different syntactic rule.
 
-- In *sixty two*, a tens numeral (*twenty*, *thirty*, …, *ninety*)
-  combines with a following units numeral (*one*, *two*, …, *nine*).
+- In *sixty two*, two cardinal expressions combine to form an additive phrase.
 - In *six hundred*, a cardinal expression (*six*) serves as the multiplier
   of a following scale word (*hundred*).
-
-The first rule also admits *twenty one*.
-Neither rule admits *two one*.
-The first word is not a tens numeral,
-and the second is not a scale word.
 
 The multiplier can itself be a complex cardinal expression.
 In *sixty two thousand*, the first rule forms *sixty two*
@@ -262,40 +259,57 @@ and the second combines it with *thousand*.
 This ability to embed one cardinal expression within another
 allows us to build expressions of arbitrary length.
 
-### Tens and units
+### Additive phrases
 
-The first rule specifies the category of each constituent and their order.
-We implement it with `TensAndUnits`.
+In *sixty two*, SIXTY is the **augend** and TWO is the **addend**.
+Either position accepts any complete cardinal expression.
 
 ```python
 @dataclass(frozen=True)
-class TensAndUnits:
-    """A tens lexeme followed by a unit lexeme, as in *sixty two*."""
+class AdditivePhrase(CardinalExpression):
+    """Two cardinal expressions combined by addition."""
 
-    tens: TensLexeme
-    units: UnitLexeme
+    augend: CardinalExpression
+    addend: CardinalExpression
 ```
 
-In *sixty two*, SIXTY and TWO are the two immediate constituents.
-SIX is the morphological base of SIXTY.
-
 ```pycon
->>> from numerals import TensAndUnits
->>> sixty_two = TensAndUnits(SIXTY, TWO)
->>> sixty_two.tens is SIXTY
+>>> from numerals import AdditivePhrase
+>>> sixty_two = AdditivePhrase(SIXTY, TWO)
+>>> sixty_two.augend is SIXTY
 True
->>> sixty_two.units is TWO
+>>> sixty_two.addend is TWO
 True
->>> sixty_two.tens.base is SIX
+>>> isinstance(sixty_two, CardinalExpression)
 True
 >>> isinstance(sixty_two, CardinalLexeme)
 False
 
 ```
 
-The type checker `ty` flags the first argument in `TensAndUnits(TWO, TWO)`
-and the second in `TensAndUnits(SIXTY, SIXTY)`.
-Python accepts both calls at runtime.
+The rule also admits *sixty ten*, although English speakers ordinarily say *seventy*.
+We leave questions of convention outside the rule.
+
+```pycon
+>>> sixty_ten = AdditivePhrase(SIXTY, TEN)
+>>> sixty_ten.addend is TEN
+True
+>>> AdditivePhrase(SIXTEEN, TWO).augend is SIXTEEN
+True
+
+```
+
+An additive phrase is itself a cardinal expression,
+so we can apply the rule recursively in either position.
+
+```pycon
+>>> phrase = AdditivePhrase(sixty_two, sixty_ten)
+>>> phrase.augend is sixty_two
+True
+>>> phrase.addend is sixty_ten
+True
+
+```
 
 ## The semantics of cardinals
 

@@ -1,24 +1,25 @@
 """The lexicon and syntax of English cardinals."""
 
+from .cardinals import CardinalExpression as CardinalExpression
 from .cardinals import CardinalLexeme as CardinalLexeme
 from .cardinals import Lexeme as Lexeme
-from .syntax import TensAndUnits as TensAndUnits
+from .cardinals import SimpleCardinalLexeme as SimpleCardinalLexeme
+from .syntax import AdditivePhrase as AdditivePhrase
 from .teens import TeenLexeme as TeenLexeme
 from .tens import TensLexeme as TensLexeme
-from .units import UnitLexeme as UnitLexeme
 
-ONE = UnitLexeme()
-TWO = UnitLexeme()
-THREE = UnitLexeme()
-FOUR = UnitLexeme()
-FIVE = UnitLexeme()
-SIX = UnitLexeme()
-SEVEN = UnitLexeme()
-EIGHT = UnitLexeme()
-NINE = UnitLexeme()
-TEN = CardinalLexeme()
-ELEVEN = CardinalLexeme()
-TWELVE = CardinalLexeme()
+ONE = SimpleCardinalLexeme()
+TWO = SimpleCardinalLexeme()
+THREE = SimpleCardinalLexeme()
+FOUR = SimpleCardinalLexeme()
+FIVE = SimpleCardinalLexeme()
+SIX = SimpleCardinalLexeme()
+SEVEN = SimpleCardinalLexeme()
+EIGHT = SimpleCardinalLexeme()
+NINE = SimpleCardinalLexeme()
+TEN = SimpleCardinalLexeme()
+ELEVEN = SimpleCardinalLexeme()
+TWELVE = SimpleCardinalLexeme()
 
 THIRTEEN = TeenLexeme(THREE)
 FOURTEEN = TeenLexeme(FOUR)

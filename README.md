@@ -5,7 +5,7 @@ How do English speakers form cardinal expressions?
 ## Documentation
 
 [Cardinals](docs/cardinals.md) introduces the English cardinal lexemes
-and shows how `TensAndUnits` combines SIXTY and TWO to form *sixty two*.
+and shows how `AdditivePhrase` combines two cardinal expressions.
 
 ## Working through the examples
 

@@ -2,11 +2,11 @@
 
 from dataclasses import dataclass
 
-from .cardinals import CardinalLexeme
+from .cardinals import CardinalExpression, CardinalLexeme
 
 
 @dataclass(frozen=True, eq=False)
-class TeenLexeme(CardinalLexeme):
+class TeenLexeme(CardinalLexeme, CardinalExpression):
     """A cardinal lexeme derived by suffixing -teen."""
 
     base: CardinalLexeme
