@@ -261,13 +261,19 @@ allows us to build expressions of arbitrary length.
 
 ### Additive phrases
 
-In *sixty two*, SIXTY is the **augend** and TWO is the **addend**.
-Either position accepts any complete cardinal expression.
+Consider the expression *two thousand and twelve*.
+This is an example of what we call an additive phrase.
+It comprises two cardinal expressions coordinated by the conjunction AND.
+Here, *two thousand* is the **augend** and *twelve* is the **addend**.
 
-We analyse *sixty two* and *six hundred and two* as containing the same
-conjunction, AND. In *sixty two* it is silent.
-We use a class variable because every additive phrase shares this lexeme.
-Only the augend and addend need to be supplied to the constructor.
+Under our analysis,
+*twenty six* is also an additive phrase,
+but its conjunction is silent.
+
+We implement additive phrases with the class `AdditivePhrase`.
+The class variable `conjunction` refers to `AND`.
+
+The constructor takes an augend and an addend.
 
 ```python
 from typing import ClassVar
@@ -291,30 +297,10 @@ class AdditivePhrase(CardinalExpression):
 
 ```pycon
 >>> from numerals import AND, AdditivePhrase, ConjunctionLexeme
->>> isinstance(AND, ConjunctionLexeme)
+>>> twenty_six = AdditivePhrase(TWENTY, SIX)
+>>> twenty_six.augend is TWENTY and twenty_six.addend is SIX
 True
->>> sixty_two = AdditivePhrase(SIXTY, TWO)
->>> sixty_two.augend is SIXTY
-True
->>> sixty_two.conjunction is AdditivePhrase.conjunction is AND
-True
->>> sixty_two.addend is TWO
-True
->>> isinstance(sixty_two, CardinalExpression)
-True
->>> isinstance(sixty_two, CardinalLexeme)
-False
-
-```
-
-The rule also admits *sixty ten*, although English speakers ordinarily say *seventy*.
-We leave questions of convention outside the rule.
-
-```pycon
->>> sixty_ten = AdditivePhrase(SIXTY, TEN)
->>> sixty_ten.addend is TEN
-True
->>> AdditivePhrase(SIXTEEN, TWO).augend is SIXTEEN
+>>> isinstance(twenty_six.conjunction, ConjunctionLexeme)
 True
 
 ```
@@ -323,12 +309,27 @@ An additive phrase is itself a cardinal expression,
 so we can apply the rule recursively in either position.
 
 ```pycon
->>> phrase = AdditivePhrase(sixty_two, sixty_ten)
->>> phrase.augend is sixty_two
+>>> sixty_two = AdditivePhrase(SIXTY, TWO)
+>>> phrase = AdditivePhrase(sixty_two, twenty_six)
+>>> phrase.augend is sixty_two and phrase.addend is twenty_six
 True
->>> phrase.addend is sixty_ten
+>>> phrase.conjunction is sixty_two.conjunction is twenty_six.conjunction is AND
 True
->>> phrase.conjunction is sixty_two.conjunction is sixty_ten.conjunction
+
+```
+
+### *Sixty ten*
+
+This syntactic rule also admits *sixty ten*,
+although English speakers ordinarily say *seventy*.
+This we deem to be a matter of convention.
+French---after all---permits *soixante dix*.
+
+```pycon
+>>> sixty_ten = AdditivePhrase(SIXTY, TEN)
+>>> sixty_ten.addend is TEN
+True
+>>> AdditivePhrase(SIXTEEN, TWO).augend is SIXTEEN
 True
 
 ```
