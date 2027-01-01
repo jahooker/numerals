@@ -262,7 +262,7 @@ allows us to build expressions of arbitrary length.
 ### Additive phrases
 
 Consider the expression *two thousand and twelve*.
-This is an example of what we call an additive phrase.
+This is an example of what we call an **additive phrase**.
 It comprises two cardinal expressions coordinated by the conjunction AND.
 Here, *two thousand* is the **augend** and *twelve* is the **addend**.
 
@@ -320,8 +320,8 @@ True
 
 ### *Sixty ten*
 
-This syntactic rule also admits *sixty ten*,
-although English speakers ordinarily say *seventy*.
+This syntactic rule allows us to construct the (perhaps unusual) *sixty ten*,
+even though English speakers ordinarily say *seventy*.
 This we deem to be a matter of convention.
 French---after all---permits *soixante dix*.
 
