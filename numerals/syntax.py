@@ -1,8 +1,10 @@
 """The syntax of English cardinals."""
 
 from dataclasses import dataclass
+from typing import ClassVar
 
 from .cardinals import CardinalExpression
+from .conjunctions import AND, ConjunctionLexeme
 
 
 @dataclass(frozen=True)
@@ -10,4 +12,5 @@ class AdditivePhrase(CardinalExpression):
     """Two cardinal expressions combined by addition."""
 
     augend: CardinalExpression
+    conjunction: ClassVar[ConjunctionLexeme] = AND
     addend: CardinalExpression

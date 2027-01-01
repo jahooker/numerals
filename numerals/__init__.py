@@ -4,6 +4,8 @@ from .cardinals import CardinalExpression as CardinalExpression
 from .cardinals import CardinalLexeme as CardinalLexeme
 from .cardinals import Lexeme as Lexeme
 from .cardinals import SimpleCardinalLexeme as SimpleCardinalLexeme
+from .conjunctions import AND as AND
+from .conjunctions import ConjunctionLexeme as ConjunctionLexeme
 from .syntax import AdditivePhrase as AdditivePhrase
 from .teens import TeenLexeme as TeenLexeme
 from .tens import TensLexeme as TensLexeme

@@ -264,19 +264,39 @@ allows us to build expressions of arbitrary length.
 In *sixty two*, SIXTY is the **augend** and TWO is the **addend**.
 Either position accepts any complete cardinal expression.
 
+We analyse *sixty two* and *six hundred and two* as containing the same
+conjunction, AND. In *sixty two* it is silent.
+We use a class variable because every additive phrase shares this lexeme.
+Only the augend and addend need to be supplied to the constructor.
+
 ```python
+from typing import ClassVar
+
+
+class ConjunctionLexeme(Lexeme):
+    """A conjunction."""
+
+
+AND = ConjunctionLexeme()
+
+
 @dataclass(frozen=True)
 class AdditivePhrase(CardinalExpression):
     """Two cardinal expressions combined by addition."""
 
     augend: CardinalExpression
+    conjunction: ClassVar[ConjunctionLexeme] = AND
     addend: CardinalExpression
 ```
 
 ```pycon
->>> from numerals import AdditivePhrase
+>>> from numerals import AND, AdditivePhrase, ConjunctionLexeme
+>>> isinstance(AND, ConjunctionLexeme)
+True
 >>> sixty_two = AdditivePhrase(SIXTY, TWO)
 >>> sixty_two.augend is SIXTY
+True
+>>> sixty_two.conjunction is AdditivePhrase.conjunction is AND
 True
 >>> sixty_two.addend is TWO
 True
@@ -307,6 +327,8 @@ so we can apply the rule recursively in either position.
 >>> phrase.augend is sixty_two
 True
 >>> phrase.addend is sixty_ten
+True
+>>> phrase.conjunction is sixty_two.conjunction is sixty_ten.conjunction
 True
 
 ```
