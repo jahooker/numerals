@@ -5,7 +5,8 @@ How do English speakers form cardinal expressions?
 ## Documentation
 
 [Cardinals](docs/cardinals.md) introduces the English cardinal lexemes
-and shows how `AdditivePhrase` combines two cardinal expressions.
+and shows how `AdditivePhrase` and `MultiplicativePhrase` combine
+to form *two thousand and twenty six*.
 
 ## Working through the examples
 

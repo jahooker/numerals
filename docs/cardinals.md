@@ -250,14 +250,71 @@ Neither is a lexeme.
 Each belongs to Cardinal by virtue of a different syntactic rule.
 
 - In *sixty two*, two cardinal expressions combine to form an additive phrase.
-- In *six hundred*, a cardinal expression (*six*) serves as the multiplier
-  of a following scale word (*hundred*).
+- In *six hundred*, a cardinal expression and a scale lexeme form a multiplicative phrase.
 
 The multiplier can itself be a complex cardinal expression.
 In *sixty two thousand*, the first rule forms *sixty two*
 and the second combines it with *thousand*.
 This ability to embed one cardinal expression within another
 allows us to build expressions of arbitrary length.
+
+### Multiplicative phrases
+
+We can say *six books* and *six hundred books*.
+In the latter expression, *six* is the **multiplier** and *hundred* is the **scale**.
+Together they form a **multiplicative phrase**.
+
+In our grammar, HUNDRED and THOUSAND require a multiplier.
+They are cardinal lexemes, but neither can stand alone as a complete cardinal expression.
+
+```python
+class ScaleLexeme(CardinalLexeme):
+    """A cardinal lexeme that requires a multiplier."""
+
+
+HUNDRED = ScaleLexeme()
+THOUSAND = ScaleLexeme()
+
+
+@dataclass(frozen=True)
+class MultiplicativePhrase(CardinalExpression):
+    """A cardinal expression followed by a scale lexeme."""
+
+    multiplier: CardinalExpression
+    scale: ScaleLexeme
+```
+
+```pycon
+>>> from numerals import HUNDRED, THOUSAND, MultiplicativePhrase, ScaleLexeme
+>>> isinstance(HUNDRED, ScaleLexeme) and isinstance(HUNDRED, CardinalLexeme)
+True
+>>> isinstance(HUNDRED, CardinalExpression)
+False
+>>> six_hundred = MultiplicativePhrase(SIX, HUNDRED)
+>>> six_hundred.multiplier is SIX and six_hundred.scale is HUNDRED
+True
+>>> isinstance(six_hundred, CardinalExpression)
+True
+>>> isinstance(six_hundred, CardinalLexeme)
+False
+
+```
+
+The whole phrase *six hundred* can itself serve as a multiplier.
+
+```pycon
+>>> six_hundred_thousand = MultiplicativePhrase(six_hundred, THOUSAND)
+>>> six_hundred_thousand.multiplier is six_hundred
+True
+
+```
+
+The type checker flags a bare scale in the multiplier position,
+as in `MultiplicativePhrase(HUNDRED, THOUSAND)`,
+and an ordinary numeral in the scale position,
+as in `MultiplicativePhrase(SIX, TWO)`.
+Python accepts both calls at runtime.
+We have yet to restrict the order of scales, so the rule also admits *six hundred hundred*.
 
 ### Additive phrases
 
@@ -301,11 +358,30 @@ class AdditivePhrase(CardinalExpression):
 
 ```
 
-Additive phrases are themselves a cardinal expression,
-so we can apply the rule recursively in either position.
+### Combining the two rules
+
+In *two thousand and twenty six*, the augend is a multiplicative phrase
+and the addend is an additive phrase.
+The two additive phrases share the conjunction AND,
+which is pronounced only in the outer phrase.
 
 ```pycon
+>>> two_thousand = MultiplicativePhrase(TWO, THOUSAND)
 >>> phrase = AdditivePhrase(two_thousand, twenty_six)
+>>> phrase.augend is two_thousand and phrase.addend is twenty_six
+True
+>>> phrase.conjunction is twenty_six.conjunction is AND
+True
+
+```
+
+Conversely, in *sixty two thousand*, an additive phrase supplies the multiplier.
+
+```pycon
+>>> sixty_two = AdditivePhrase(SIXTY, TWO)
+>>> sixty_two_thousand = MultiplicativePhrase(sixty_two, THOUSAND)
+>>> sixty_two_thousand.multiplier is sixty_two
+True
 
 ```
 

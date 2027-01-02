@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import ClassVar
 
-from .cardinals import CardinalExpression
+from .cardinals import CardinalExpression, ScaleLexeme
 from .conjunctions import AND, ConjunctionLexeme
 
 
@@ -14,3 +14,11 @@ class AdditivePhrase(CardinalExpression):
     augend: CardinalExpression
     conjunction: ClassVar[ConjunctionLexeme] = AND
     addend: CardinalExpression
+
+
+@dataclass(frozen=True)
+class MultiplicativePhrase(CardinalExpression):
+    """A cardinal expression followed by a scale lexeme."""
+
+    multiplier: CardinalExpression
+    scale: ScaleLexeme

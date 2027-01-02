@@ -15,3 +15,7 @@ class CardinalExpression:
 
 class SimpleCardinalLexeme(CardinalLexeme, CardinalExpression):
     """A morphologically simple cardinal that can stand alone."""
+
+
+class ScaleLexeme(CardinalLexeme):
+    """A cardinal lexeme that requires a multiplier."""
