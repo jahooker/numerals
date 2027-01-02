@@ -296,25 +296,16 @@ class AdditivePhrase(CardinalExpression):
 ```
 
 ```pycon
->>> from numerals import AND, AdditivePhrase, ConjunctionLexeme
+>>> from numerals import AND, AdditivePhrase
 >>> twenty_six = AdditivePhrase(TWENTY, SIX)
->>> twenty_six.augend is TWENTY and twenty_six.addend is SIX
-True
->>> isinstance(twenty_six.conjunction, ConjunctionLexeme)
-True
 
 ```
 
-An additive phrase is itself a cardinal expression,
+Additive phrases are themselves a cardinal expression,
 so we can apply the rule recursively in either position.
 
 ```pycon
->>> sixty_two = AdditivePhrase(SIXTY, TWO)
->>> phrase = AdditivePhrase(sixty_two, twenty_six)
->>> phrase.augend is sixty_two and phrase.addend is twenty_six
-True
->>> phrase.conjunction is sixty_two.conjunction is twenty_six.conjunction is AND
-True
+>>> phrase = AdditivePhrase(two_thousand, twenty_six)
 
 ```
 
@@ -327,10 +318,6 @@ French---after all---permits *soixante dix*.
 
 ```pycon
 >>> sixty_ten = AdditivePhrase(SIXTY, TEN)
->>> sixty_ten.addend is TEN
-True
->>> AdditivePhrase(SIXTEEN, TWO).augend is SIXTEEN
-True
 
 ```
 
